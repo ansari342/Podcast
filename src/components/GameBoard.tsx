@@ -83,8 +83,9 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
       ? { title: game.name, big: `Question ${m.i + 1} of ${m.qs.length}`, lines: [`${name(m.asker)} is asking — the others can’t hear`] }
       : { title: game.name, big: '', lines: [], table: fmTable(s, P, m, name) };
     case 'auction-draft': {
-      const a = auctionState(s, P, m, people.map((p) => p.identity));
-      const lists = people.map((p) => `${name(p.identity)} ($${a.left(p.identity)} left): ${a.items(p.identity).map((w) => `${w.item} $${w.price}`).join(' · ') || '—'}`);
+      const bp = auctionBidders(m, people.map((p) => p.identity));
+      const a = auctionState(s, P, m, bp);
+      const lists = people.filter((p) => bp.includes(p.identity)).map((p) => `${name(p.identity)} ($${a.left(p.identity)} left): ${a.items(p.identity).map((w) => `${w.item} $${w.price}`).join(' · ') || '—'}`);
       const big = a.cur != null ? `Up for auction: ${m.pool[a.cur]}` : a.last ? `${name(a.last.by)} got ${a.last.item} for $${a.last.price}` : m.cat;
       const sealed = a.cur != null && m.blind ? [`Sealed bids in: ${Object.keys(a.sealed).length}/${a.bidders.length}`] : [];
       return { title: `${game.name}: ${m.cat}${m.blind ? ' (blind)' : ''}`, big, lines: [...sealed, ...lists] };
@@ -133,7 +134,7 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
   const reveal = () => set({ revealed: true });
   const Again = <button className="btn btn-primary" onClick={again}>Next round</button>;
 
-  const VotePeople = ({ k }: { k: string }) => <Vote people={people} mine={get(`${k}.${me}`)} onVote={(id) => set({ [`${k}.${me}`]: id })} />;
+  const VotePeople = ({ k, among }: { k: string; among?: Person[] }) => <Vote people={among ?? people} mine={get(`${k}.${me}`)} onVote={(id) => set({ [`${k}.${me}`]: id })} />;
   const tally = (k: string) => { const t: Record<string, number> = {}; for (const v of Object.values(under(k + '.'))) t[v] = (t[v] ?? 0) + 1; return t; };
   const voted = (k: string) => Object.keys(under(k + '.')).length;
   const Answer = ({ k, placeholder, numeric }: { k: string; placeholder: string; numeric?: boolean }) =>
@@ -151,7 +152,7 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
         {m.phase !== 'reveal' && (m.imp === me ? <Secret>You’re the imposter. Category: {m.cat}</Secret> : <Secret>Word: {m.word}</Secret>)}
         <Big>Category: {m.cat}</Big>
         {m.phase === 'clues' && (<><button className="btn btn-primary" onClick={() => setM({ phase: 'vote' })}>Start voting</button></>)}
-        {m.phase === 'vote' && (<><span>Who’s the imposter? ({voted('vote')}/{who.length})</span>{VotePeople({ k: "vote",})}<button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button></>)}
+        {m.phase === 'vote' && (<><span>Who’s the imposter? ({voted('vote')}/{who.length})</span>{VotePeople({ k: "vote", among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}<button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button></>)}
         {m.phase === 'reveal' && (<><Good>{name(m.imp)} was the imposter · word: {m.word}</Good><span className="muted">{Object.entries(t).map(([id, n]) => `${name(id)} ${n}`).join(' · ')}</span>{Again}</>)}
       </>); break;
     }
@@ -183,7 +184,7 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
         </>)}
         {qOut && (<><Big>{m.q}</Big>{Answers({ k: "ans",})}</>)}
         {m.phase === 'question' && <button className="btn btn-primary" onClick={() => setM({ phase: 'vote' })}>Vote</button>}
-        {m.phase === 'vote' && (<><span>Who’s the imposter?</span>{VotePeople({ k: "vote",})}<button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button></>)}
+        {m.phase === 'vote' && (<><span>Who’s the imposter?</span>{VotePeople({ k: "vote", among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}<button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button></>)}
         {m.phase === 'reveal' && (<><Good>{name(m.imp)} was the imposter — their question: “{m.iq}”</Good>{Again}</>)}
       </>); break;
     }
@@ -231,10 +232,10 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
       </>); break;
     }
     case 'auction-draft': {
-      const a = auctionState(store, P, m, who);
+      const a = auctionState(store, P, m, auctionBidders(m, who));
       body = (<>
         <Auction store={store} P={P} m={m} me={me} people={people} name={name} amHost={amHost} setM={setM} />
-        {a.done && (<><span>Best list?</span>{VotePeople({ k: "vote",})}{voted('vote') > 0 && <span className="muted">{Object.entries(tally('vote')).map(([id, n]) => `${name(id)} ${n}`).join(' · ')}</span>}{Again}</>)}
+        {a.done && (<><span>Best list?</span>{VotePeople({ k: "vote", among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}{voted('vote') > 0 && <span className="muted">{Object.entries(tally('vote')).map(([id, n]) => `${name(id)} ${n}`).join(' · ')}</span>}{Again}</>)}
       </>); break;
     }
     case 'snake-draft': {
@@ -254,12 +255,12 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
             {Object.values(picks).filter((p) => p.by === id).map((p, i) => <div key={i} style={{ fontSize: 14 }}>{i + 1}. {p.text}</div>)}
           </div>))}
         </div>
-        {n >= total && (<><span>Best list?</span>{VotePeople({ k: "vote",})}{Again}</>)}
+        {n >= total && (<><span>Best list?</span>{VotePeople({ k: "vote", among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}{Again}</>)}
       </>); break;
     }
     case 'most-likely-to': {
       const t = tally('vote');
-      body = (<><Big>{m.prompt}</Big>{VotePeople({ k: "vote",})}<span className="muted">{voted('vote')}/{who.length} voted</span>
+      body = (<><Big>{m.prompt}</Big>{VotePeople({ k: "vote", among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}<span className="muted">{voted('vote')}/{who.length} voted</span>
         {revealed ? <Good>{Object.entries(t).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${name(id)} ${n}`).join(' · ')}</Good> : <button className="btn btn-primary" onClick={reveal}>Reveal</button>}
         {Again}</>); break;
     }
@@ -384,6 +385,9 @@ function AnswerBox({ cur, placeholder, numeric, onLock }: { cur?: string; placeh
 
 const BUDGET = 20, SLOTS = 5;
 type Won = { by: string; price: number };
+/** With 3+ people the host is the moderator: puts items up, sells them, doesn't bid. With 2, the host bids too. */
+const auctionMod = (m: M, who: string[]): string | null => (m.host && who.length >= 3 && who.includes(m.host) ? m.host : null);
+const auctionBidders = (m: M, who: string[]) => { const mod = auctionMod(m, who); return who.filter((id) => id !== mod); };
 
 /** Shared auction facts, used by the board and the episode-video caption. Keys under g.<round>.:
  *  cur (index of the item up now), won.<i> = {by, price}, bid.<i>.<id> (live bids, public),
@@ -413,11 +417,13 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
   const [amt, setAmt] = useState('');
   const [claim, setClaim] = useState('');
   const [err, setErr] = useState('');
-  const who = people.map((p) => p.identity);
+  const everyone = people.map((p) => p.identity);
+  const mod = auctionMod(m, everyone); const amMod = mod === me;
+  const who = auctionBidders(m, everyone); const bidPeople = people.filter((p) => who.includes(p.identity));
   const a = auctionState(store, P, m, who);
   const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
   const cur = a.cur; const item: string | undefined = cur != null ? m.pool[cur] : undefined;
-  const full = a.count(me) >= SLOTS; const max = a.maxBid(me);
+  const full = amMod || a.count(me) >= SLOTS; const max = a.maxBid(me);
   const host: string | undefined = m.host;
   const check = (raw: string, min = 1): number | null => {
     const n = Math.floor(Number(raw.replace(/[$,\s]/g, '')));
@@ -449,7 +455,7 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
 
   return (<>
     <Big>{m.cat}</Big>
-    <span className="muted">${BUDGET} each · {SLOTS} items · {m.blind ? 'Blind auction' : 'Live auction'}{full ? ' · Your list is full' : ` · You have $${a.left(me)} and ${a.count(me)}/${SLOTS}`}</span>
+    <span className="muted">${BUDGET} each · {SLOTS} items · {m.blind ? 'Blind auction' : 'Live auction'}{amMod ? ' · You’re the moderator — you put items up and don’t bid' : full ? ' · Your list is full' : ` · You have $${a.left(me)} and ${a.count(me)}/${SLOTS}`}{mod && !amMod ? ` · ${name(mod)} is moderating` : ''}</span>
     {amHost && !a.done && cur == null && (
       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
         <input type="checkbox" checked={!!m.blind} onChange={(e) => setM({ blind: e.target.checked })} />
@@ -469,6 +475,7 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
       {!m.blind ? (<>
         <span>{a.top ? `${name(a.top[0])} leads at $${a.top[1]}` : 'Bid out loud or type a bid'}</span>
         {Object.keys(a.live).length > 0 && <span className="muted" style={{ fontSize: 13 }}>{Object.entries(a.live).sort((x, y) => y[1] - x[1]).map(([id, v]) => `${name(id)} $${v}`).join(' · ')}</span>}
+        {amMod && a.top && <button className="btn btn-primary" onClick={() => sell(a.top![0], a.top![1])}>Sold to {name(a.top[0])} for ${a.top[1]}</button>}
         {!full && (<>
           <form onSubmit={(e) => { e.preventDefault(); const n = check(amt, (a.top?.[1] ?? 0) + 1); if (n !== null) { set({ [`bid.${cur}.${me}`]: n }); setAmt(''); } }} style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
             {input(amt, setAmt, `$ up to ${max}`)}<button className="btn">Bid</button>
@@ -493,8 +500,8 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
     </>)}
 
     {/* Running list of what everyone has. */}
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${people.length}, minmax(0,1fr))`, gap: 12, width: '100%' }}>
-      {people.map((p) => { const mine = a.items(p.identity); return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${bidPeople.length}, minmax(0,1fr))`, gap: 12, width: '100%' }}>
+      {bidPeople.map((p) => { const mine = a.items(p.identity); return (
         <div key={p.identity} className="panel" style={{ padding: 10, background: 'var(--panel-2)', textAlign: 'left' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}><strong>{p.identity === me ? 'You' : p.name}</strong><span className="muted">${a.left(p.identity)} left · {mine.length}/{SLOTS}</span></div>
           {Array.from({ length: SLOTS }, (_, k) => { const w = mine[k]; return (

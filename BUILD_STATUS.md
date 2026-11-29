@@ -50,6 +50,10 @@ Live: **https://theboys.space** · Branch: `build/m1` (production; every push de
 - `downloadJoined` opens the save dialog before any network request (Chrome needs a fresh click); if the dialog isn't allowed it falls back to an in-memory file instead of failing.
 - An unreadable chunk no longer fails the file: video skips it, WAV gets silence of the same length (keeps sync); the button says how many were unreadable. Nothing in storage is changed or deleted.
 
+## Auction draft: moderator (2026-11-29)
+- With 3+ people, whoever presses Play (`m.host`) is the **moderator**: sees the pool, puts items up, taps “Sold to X for $N” (live) or reveals (blind), can undo. They don’t bid, have no list, and aren’t in the “Best list?” vote. The other two bid; they never see the pool, only the item that’s up. With 2 people the host still bids (old behaviour). Helpers `auctionMod` / `auctionBidders` in `GameBoard.tsx`.
+- Verified with 3 local tabs: only the moderator sees the pool and has no bid box; bidders get bid boxes once an item is up; Sold records the sale; 2 list columns.
+
 ## Instinct agenda (P1)
 Instinct emails the agenda → inbound-email service (Postmark/CloudMailin) → `POST /api/agenda?token=<AGENDA_TOKEN>` → saved to R2 `agenda/latest.json`. Studio Plan shows "Agenda from <date> · Use it" and auto-applies a fresh one (≤3 days) if the plan hasn't been touched. Parser strips bullets, numbers, times, durations, greetings and signatures.
 
