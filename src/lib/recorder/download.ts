@@ -21,20 +21,47 @@ function wavHeader(dataBytes: number, rate = 48000, bits = 24, ch = 1) {
 
 /** Returns false if the person cancelled, otherwise how many chunks couldn't be fetched (0 = perfect). */
 export async function downloadJoined(list: () => Promise<ChunkList>, name: string, ext: string, onProgress: (pct: number) => void): Promise<false | number> {
-  const isWav = ext === 'wav';
-  const mime = isWav ? 'audio/wav' : ext === 'mp4' ? 'video/mp4' : 'video/webm';
   const picker = (window as unknown as { showSaveFilePicker?: Picker }).showSaveFilePicker;
   let out: FileSystemWritableFileStream | null = null;
   if (picker) {
     try {
-      const handle = await picker({ suggestedName: `${name}.${ext}`, types: [{ description: ext.toUpperCase(), accept: { [mime]: [`.${ext}`] } }] });
+      const handle = await picker({ suggestedName: `${name}.${ext}`, types: [{ description: ext.toUpperCase(), accept: { [mimeOf(ext)]: [`.${ext}`] } }] });
       out = await handle.createWritable();
     } catch (e) {
       if ((e as Error).name === 'AbortError') return false;
       out = null; // dialog not allowed here (e.g. SecurityError) → fall back to an in-memory file below
     }
   }
-  const { urls, sizes } = await list();
+  return writeJoined(out, await list(), name, ext, onProgress);
+}
+
+type DirPicker = (o?: { mode?: 'readwrite'; id?: string }) => Promise<FileSystemDirectoryHandle>;
+/**
+ * One click for a track recorded in several parts (someone rejoined or reloaded). Each part is its own recording, so
+ * it saves as its own playable file. In Chrome/Edge you pick a folder ONCE and every part streams into it; elsewhere
+ * each part downloads normally (the browser may ask once to allow several downloads).
+ */
+export async function downloadParts(parts: { id: string }[], list: (id: string) => Promise<ChunkList>, name: string, ext: string, onProgress: (label: string) => void): Promise<false | number> {
+  const dirPicker = (window as unknown as { showDirectoryPicker?: DirPicker }).showDirectoryPicker;
+  let dir: FileSystemDirectoryHandle | null = null;
+  if (dirPicker) {
+    try { dir = await dirPicker({ mode: 'readwrite', id: 'library' }); }
+    catch (e) { if ((e as Error).name === 'AbortError') return false; dir = null; }
+  }
+  let missing = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const file = `${name} (part ${i + 1})`;
+    const out = dir ? await (await dir.getFileHandle(`${file}.${ext}`, { create: true })).createWritable() : null;
+    missing += await writeJoined(out, await list(parts[i].id), file, ext, (pct) => onProgress(`Part ${i + 1}/${parts.length}: ${pct}%`));
+  }
+  return missing;
+}
+
+const mimeOf = (ext: string) => (ext === 'wav' ? 'audio/wav' : ext === 'mp4' ? 'video/mp4' : 'video/webm');
+
+/** Streams one part's chunks to `out` (or builds an in-memory file when there's no writable). Returns unreadable-chunk count. */
+async function writeJoined(out: FileSystemWritableFileStream | null, { urls, sizes }: ChunkList, name: string, ext: string, onProgress: (pct: number) => void): Promise<number> {
+  const isWav = ext === 'wav';
   // WAV needs the total length up front; the server lists each chunk's size.
   const wavData = isWav ? sizes.reduce((a, n) => a + Math.max(0, n - 44), 0) : 0;
   let missing = 0;
@@ -50,9 +77,9 @@ export async function downloadJoined(list: () => Promise<ChunkList>, name: strin
       await out.close(); return missing;
     } catch (e) { await out.abort().catch(() => {}); throw e; }
   }
-  const parts: BlobPart[] = isWav ? [wavHeader(wavData)] : [];
-  for (let i = 0; i < urls.length; i++) { onProgress(Math.round((i / urls.length) * 100)); parts.push((await chunk(i)) as BlobPart); }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: mime })); a.download = `${name}.${ext}`; a.click();
+  const blobParts: BlobPart[] = isWav ? [wavHeader(wavData)] : [];
+  for (let i = 0; i < urls.length; i++) { onProgress(Math.round((i / urls.length) * 100)); blobParts.push(await chunk(i)); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(blobParts, { type: mimeOf(ext) })); a.download = `${name}.${ext}`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000); return missing;
 }
 

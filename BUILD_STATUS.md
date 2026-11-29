@@ -46,7 +46,7 @@ Live: **https://theboys.space** · Branch: `build/m1` (production; every push de
 - Verified with 3 local tabs (live bid → claim, blind reveal, budget cap, guests can’t see the pool).
 
 ## Fixed 2026-11-29 — Library downloads
-- Tracks split into parts (someone rejoined/reloaded mid-episode) failed to download: the 2nd save dialog opened long after the click, so Chrome blocked it (SecurityError) and the whole download failed. Now `/api/library` reports `parts` per track and the Library shows one button per part; `/api/library/files?part=` returns just that part.
+- Tracks split into parts (someone rejoined/reloaded mid-episode) failed to download: the 2nd save dialog opened long after the click, so Chrome blocked it (SecurityError) and the whole download failed. Now `/api/library` reports `parts` per track; the Library keeps ONE Download button per track — for a multi-part track it asks for a folder once (`showDirectoryPicker`) and streams every part into it as `… (part N)` files (`downloadParts`); other browsers download each part normally. `/api/library/files?part=` returns just that part. Parts stay separate files because concatenated WebM recordings don't play as one; a single joined file needs the server-side render (R7).
 - `downloadJoined` opens the save dialog before any network request (Chrome needs a fresh click); if the dialog isn't allowed it falls back to an in-memory file instead of failing.
 - An unreadable chunk no longer fails the file: video skips it, WAV gets silence of the same length (keeps sync); the button says how many were unreadable. Nothing in storage is changed or deleted.
 
