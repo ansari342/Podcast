@@ -5,7 +5,7 @@
 export type GameId =
   | 'imposter' | 'imposter-question' | 'tier-list' | 'fast-money' | 'blind-ranking' | 'auction-draft' | 'snake-draft'
   | 'most-likely-to' | 'red-green-flag' | 'higher-lower' | 'trivia' | 'thermostat' | 'thermostat-questions'
-  | 'name-3-in-5' | 'guess-the-sound' | 'tell-me-without' | 'guess-the-price';
+  | 'name-3-in-5' | 'guess-the-sound' | 'tell-me-without' | 'guess-the-price' | 'family-feud' | 'fifth-grader';
 
 export type Game = {
   id: GameId; code: string; name: string; line: string; min: 1 | 2 | 3; boardOnRecording: boolean;
@@ -27,6 +27,10 @@ export const GAMES: Game[] = [
     rules: { 1: 'Rank alone.', 2: 'Side by side, compare at the end.', 3: 'Three rankings revealed together.' } },
   { id: 'auction-draft', code: 'G17', name: 'Auction draft', line: '$20 each. Bid your way to the best 5.', min: 2, boardOnRecording: true,
     rules: { 2: 'Each has $20 to build the perfect list of 5. Only the host sees what’s left and puts items up one at a time. Live: bid out loud (or type a bid); the winner enters what they paid. Blind (host toggle): everyone locks one secret bid, highest wins. Vote picks the best list.', 3: 'Whoever presses Play moderates: only they see what’s coming and put items up one at a time; they don’t bid. The other two have $20 each to build the best list of 5. Live: bid out loud or type a bid; the moderator taps Sold (or the winner enters what they paid). Blind: one secret bid each, the moderator reveals. Vote picks the best list.' } },
+  { id: 'family-feud', code: 'G25', name: 'Family Feud', line: 'Guess the top answers on the survey board.', min: 2, boardOnRecording: true,
+    rules: { 2: 'Take turns guessing what the survey said — type it or say it. A hit flips that answer and scores its points; a miss is a strike, three strikes and you’re out. Most points wins.', 3: 'Whoever presses Play hosts: they read the question, see the board, and flip answers said out loud (or tap ✗). The other two take turns guessing — typed guesses flip automatically. Three strikes and you’re out. Most points wins.' } },
+  { id: 'fifth-grader', code: 'G26', name: 'Are You Smarter Than a 5th Grader?', line: '1st to 5th grade questions. Don’t get schooled.', min: 1, boardOnRecording: true,
+    rules: { 1: 'Pick a question from the board and answer it — 1st grade is worth 1 point, 5th grade 5.', 2: 'Take turns picking from the board; everyone answers in secret, then reveal. Points = grade. One Peek and one Copy each.', 3: 'Take turns picking from the board; everyone answers in secret, then reveal. Points = grade. Each player gets one Peek (see someone’s locked answer) and one Copy (lock in theirs). Most points wins.' } },
   { id: 'snake-draft', code: 'G5', name: 'Snake draft', line: 'Take turns picking the best list.', min: 2, boardOnRecording: true,
     rules: { 2: '1v1 snake draft (1-2, 2-1, …).', 3: 'Three-team snake draft (1-2-3, 3-2-1, …).' } },
   { id: 'most-likely-to', code: 'G6', name: 'Most Likely To', line: 'Point at who fits.', min: 3, boardOnRecording: false,

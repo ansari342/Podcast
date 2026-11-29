@@ -4,7 +4,8 @@ import type { SharedStore } from '@/lib/sync';
 import type { Person } from '@/hooks/useLiveRoom';
 import { GAMES, rulesFor, type GameId } from '@/lib/games';
 import * as C from '@/lib/gameContent';
-import { autoPoints, newFastMoneyRound, type Survey } from '@/lib/fastMoney';
+import { autoPoints, matchAnswer, newFastMoneyRound, simulateSurvey, SURVEYS, type Survey } from '@/lib/fastMoney';
+import { isRight, newBoard, type Q5 } from '@/lib/fifthGrader';
 
 /**
  * Every game board (G1–G24). State lives in the shared store under `g.<round>.` so all three browsers see the same
@@ -31,6 +32,8 @@ function initMeta(id: GameId, people: Person[]): M {
     case 'red-green-flag': return { prompt: C.pick(C.FLAGS) };
     case 'higher-lower': return { items: C.shuffle(C.HEIGHTS), order: who };
     case 'trivia': return { ...C.pick(C.TRIVIA) };
+    case 'family-feud': { const sv = simulateSurvey(C.pick(SURVEYS)); return { survey: { q: sv.q, answers: sv.answers.slice(0, 8) } }; }
+    case 'fifth-grader': return { board: newBoard() };
     case 'thermostat': case 'thermostat-questions': return { holder: someone(), n: 1 + Math.floor(Math.random() * 10), prompts: C.shuffle(C.THERMO_PROMPTS).slice(0, 4) };
     case 'name-3-in-5': return { cats: C.shuffle(C.NAME3), order: who };
     case 'guess-the-sound': return { maker: someone(), sound: C.pick(C.SOUNDS_TO_MAKE) };
@@ -91,6 +94,18 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
       return { title: `${game.name}: ${m.cat}${m.blind ? ' (blind)' : ''}`, big, lines: [...sealed, ...lists] };
     }
     case 'trivia': return { title: game.name, big: m.q, lines: rev ? [m.a] : [] };
+    case 'family-feud': {
+      const f = feudState(s, P, m, people.map((p) => p.identity));
+      const board = (m.survey as Survey).answers.map((x, i) => `${i + 1}. ${f.rev[String(i)] ? `${x.a} — ${x.n}` : '________'}`);
+      return { title: game.name, big: m.survey.q, lines: [...board, f.players.map((id) => `${name(id)} ${f.score(id)}${'✗'.repeat(f.strikes(id))}`).join(' · ')] };
+    }
+    case 'fifth-grader': {
+      const f = fifthState(s, P, m, people.map((p) => p.identity));
+      const q = f.cur != null ? (m.board as Q5[])[f.cur] : null;
+      const scores = people.map((p) => `${name(p.identity)} ${f.score(p.identity)}`).join(' · ');
+      if (!q) return { title: game.name, big: f.done ? 'Final scores' : `${name(f.picker)} is picking`, lines: [scores] };
+      return { title: `${game.name} · ${GRADE[q.grade]} grade ${q.subject}`, big: q.q, lines: [...(f.revealed(f.cur!) ? [`Answer: ${q.a}`] : []), scores] };
+    }
     case 'guess-the-price': return { title: game.name, big: m.item, lines: rev ? [`$${m.price.toLocaleString()}`] : [], image: m.wiki ? imageUrl(m.wiki) : undefined };
     case 'most-likely-to': case 'red-green-flag': return { title: game.name, big: m.prompt, lines: [] };
     case 'thermostat': case 'thermostat-questions': return { title: game.name, big: rev ? `The number was ${m.n}` : `${name(m.holder)} has a number`, lines: [] };
@@ -152,7 +167,7 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
         {m.phase !== 'reveal' && (m.imp === me ? <Secret>You’re the imposter. Category: {m.cat}</Secret> : <Secret>Word: {m.word}</Secret>)}
         <Big>Category: {m.cat}</Big>
         {m.phase === 'clues' && (<><button className="btn btn-primary" onClick={() => setM({ phase: 'vote' })}>Start voting</button></>)}
-        {m.phase === 'vote' && (<><span>Who’s the imposter? ({voted('vote')}/{who.length})</span>{VotePeople({ k: "vote", among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}<button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button></>)}
+        {m.phase === 'vote' && (<><span>Who’s the imposter? ({voted('vote')}/{who.length})</span>{VotePeople({ k: "vote",})}<button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button></>)}
         {m.phase === 'reveal' && (<><Good>{name(m.imp)} was the imposter · word: {m.word}</Good><span className="muted">{Object.entries(t).map(([id, n]) => `${name(id)} ${n}`).join(' · ')}</span>{Again}</>)}
       </>); break;
     }
@@ -184,7 +199,7 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
         </>)}
         {qOut && (<><Big>{m.q}</Big>{Answers({ k: "ans",})}</>)}
         {m.phase === 'question' && <button className="btn btn-primary" onClick={() => setM({ phase: 'vote' })}>Vote</button>}
-        {m.phase === 'vote' && (<><span>Who’s the imposter?</span>{VotePeople({ k: "vote", among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}<button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button></>)}
+        {m.phase === 'vote' && (<><span>Who’s the imposter?</span>{VotePeople({ k: "vote",})}<button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button></>)}
         {m.phase === 'reveal' && (<><Good>{name(m.imp)} was the imposter — their question: “{m.iq}”</Good>{Again}</>)}
       </>); break;
     }
@@ -255,12 +270,12 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
             {Object.values(picks).filter((p) => p.by === id).map((p, i) => <div key={i} style={{ fontSize: 14 }}>{i + 1}. {p.text}</div>)}
           </div>))}
         </div>
-        {n >= total && (<><span>Best list?</span>{VotePeople({ k: "vote", among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}{Again}</>)}
+        {n >= total && (<><span>Best list?</span>{VotePeople({ k: "vote",})}{Again}</>)}
       </>); break;
     }
     case 'most-likely-to': {
       const t = tally('vote');
-      body = (<><Big>{m.prompt}</Big>{VotePeople({ k: "vote", among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}<span className="muted">{voted('vote')}/{who.length} voted</span>
+      body = (<><Big>{m.prompt}</Big>{VotePeople({ k: "vote",})}<span className="muted">{voted('vote')}/{who.length} voted</span>
         {revealed ? <Good>{Object.entries(t).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${name(id)} ${n}`).join(' · ')}</Good> : <button className="btn btn-primary" onClick={reveal}>Reveal</button>}
         {Again}</>); break;
     }
@@ -291,6 +306,8 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
         {!b && Again}
       </>); break;
     }
+    case 'family-feud': { const f = feudState(store, P, m, who); winners = feudWinners(f); body = (<><FamilyFeud store={store} P={P} m={m} me={me} people={people} name={name} />{f.over && Again}</>); break; }
+    case 'fifth-grader': { const f = fifthState(store, P, m, who); winners = fifthWinners(f, who); body = (<><FifthGrader store={store} P={P} m={m} me={me} people={people} name={name} />{f.done && Again}</>); break; }
     case 'trivia': {
       const closest = () => { if (m.n === undefined) return null; const g2 = Object.entries(under('guess.')).map(([id, v]) => [id, Math.abs(parseFloat(String(v).replace(/[^0-9.-]/g, '')) - m.n)] as const).filter(([, d]) => !Number.isNaN(d)).sort((x2, y) => x2[1] - y[1]); return g2[0]?.[0]; };
       const w = revealed ? closest() : null; if (w) winners = [w];
@@ -384,6 +401,159 @@ function AnswerBox({ cur, placeholder, numeric, onLock }: { cur?: string; placeh
 /* ---------------- Auction draft (G17) ---------------- */
 
 const BUDGET = 20, SLOTS = 5;
+/* ---------------- Family Feud (G25) ---------------- */
+
+/** With 3+ people the host (whoever pressed Play) runs the board and doesn't guess; with 2 both guess. Keys under g.<round>.:
+ *  rev.<i> = who got answer i ('host' for flips at the end), x.<id> = strikes, t = turn counter, last = last guess, end = board shown. */
+const feudHost = (m: M, who: string[]): string | null => (m.host && who.length >= 3 && who.includes(m.host) ? m.host : null);
+function feudState(s: SharedStore, P: string, m: M, who: string[]) {
+  const host = feudHost(m, who); const players = who.filter((id) => id !== host);
+  const sv = m.survey as Survey;
+  const rev = s.under<string>(P + 'rev.');
+  const strikes = (id: string) => s.get<number>(P + `x.${id}`) ?? 0;
+  const score = (id: string) => sv.answers.reduce((a, x, i) => a + (rev[String(i)] === id ? x.n : 0), 0);
+  const alive = players.filter((id) => strikes(id) < 3);
+  const t = s.get<number>(P + 't') ?? 0;
+  const turn = alive.length ? alive[t % alive.length] : null;
+  const over = !!s.get(P + 'end') || !alive.length || sv.answers.every((_, i) => rev[String(i)]);
+  const last = s.get<{ by: string; guess: string; hit: number } | null>(P + 'last') ?? null;
+  return { host, players, rev, strikes, score, alive, t, turn, over, last };
+}
+
+function FamilyFeud({ store, P, m, me, people, name }: { store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string }) {
+  const [guess, setGuess] = useState('');
+  const who = people.map((p) => p.identity);
+  const f = feudState(store, P, m, who);
+  const sv = m.survey as Survey;
+  const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
+  const amHost = f.host === me;
+  const hit = (i: number, by: string, g: string) => set({ [`rev.${i}`]: by, t: f.t + 1, last: { by, guess: g, hit: i } });
+  const miss = (by: string, g: string) => set({ [`x.${by}`]: f.strikes(by) + 1, t: f.t + 1, last: { by, guess: g, hit: -1 } });
+  const submit = () => {
+    const g = guess.trim(); if (!g || f.turn !== me) return; setGuess('');
+    const i = matchAnswer(g, sv);
+    if (i >= 0 && !f.rev[String(i)]) hit(i, me, g); else miss(me, g);
+  };
+  const winners = feudWinners(f); const top = Math.max(0, ...f.players.map(f.score));
+  return (<>
+    <Big>{sv.q}</Big>
+    <span className="muted" style={{ fontSize: 13 }}>Survey of 200 people · top {sv.answers.length} answers on the board{f.host ? ` · ${amHost ? 'You’re hosting' : `${name(f.host)} is hosting`}` : ''}</span>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, width: '100%', maxWidth: 560, padding: 12, borderRadius: 14, background: '#0B2A6B', border: '2px solid #F2C14E' }}>
+      {sv.answers.map((x, i) => { const by = f.rev[String(i)]; const shown = !!by || f.over; const canFlip = amHost && !by && !f.over;
+        return (
+          <button key={i} disabled={!canFlip} onClick={() => f.turn && hit(i, f.turn, x.a)} title={canFlip ? `Flip for ${f.turn ? name(f.turn) : ''}` : undefined}
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 44, padding: '6px 12px', borderRadius: 8, border: '1px solid #3B6FD8', cursor: canFlip ? 'pointer' : 'default',
+              background: shown ? '#1E5BD6' : '#123C94', color: '#fff', fontWeight: 700, fontSize: 16, textAlign: 'left', opacity: f.over && !by ? 0.7 : 1 }}>
+            {shown ? <><span>{x.a}{by && by !== 'host' && <span style={{ fontWeight: 400, fontSize: 12, opacity: 0.8 }}> · {name(by)}</span>}</span><span>{x.n}</span></>
+              : amHost ? <><span style={{ opacity: 0.55, fontWeight: 500 }}>{i + 1}. {x.a}</span><span style={{ opacity: 0.55 }}>{x.n}</span></>
+              : <span style={{ margin: '0 auto', fontSize: 20 }}>{i + 1}</span>}
+          </button>); })}
+    </div>
+    {f.last && <span style={{ color: f.last.hit >= 0 ? 'var(--good)' : 'var(--rec)' }}>{name(f.last.by)}: “{f.last.guess}” {f.last.hit >= 0 ? `— #${f.last.hit + 1} on the board!` : '— ✗'}</span>}
+    {!f.over && f.turn && (f.turn === me
+      ? <form onSubmit={(e) => { e.preventDefault(); submit(); }} style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+          <input className="input" placeholder="Your answer" value={guess} onChange={(e) => setGuess(e.target.value)} autoFocus style={{ width: 220 }} /><button className="btn btn-primary">Guess</button>
+        </form>
+      : <span>{name(f.turn)}’s turn{amHost ? ' — tap their answer on the board if they say it out loud' : ''}</span>)}
+    {amHost && !f.over && (<Row>
+      {f.turn && <button className="btn" onClick={() => miss(f.turn!, '(said out loud)')}>✗ Strike {name(f.turn)}</button>}
+      <button className="btn" onClick={() => set({ t: f.t + 1 })}>Skip turn</button>
+      <button className="btn" onClick={() => set({ end: true })}>Show the board</button>
+    </Row>)}
+    <span className="muted">{f.players.map((id) => `${id === me ? 'You' : name(id)} ${f.score(id)}${f.strikes(id) ? ' ' + '✗'.repeat(f.strikes(id)) : ''}`).join(' · ')}</span>
+    {f.over && <Good>{winners?.length ? `${winners.map(name).join(' & ')} win${winners.length > 1 ? '' : 's'} with ${top}` : 'Nobody scored'}</Good>}
+  </>);
+}
+function feudWinners(f: ReturnType<typeof feudState>) { const top = Math.max(0, ...f.players.map(f.score)); return f.over && top > 0 ? f.players.filter((id) => f.score(id) === top) : null; }
+function fifthWinners(f: ReturnType<typeof fifthState>, who: string[]) { const top = Math.max(0, ...who.map(f.score)); return f.done && top > 0 ? who.filter((id) => f.score(id) === top) : null; }
+
+/* ---------------- Are You Smarter Than a 5th Grader? (G26) ---------------- */
+
+const GRADE: Record<number, string> = { 1: '1st', 2: '2nd', 3: '3rd', 4: '4th', 5: '5th' };
+/** Keys under g.<round>.: cur (question up now), ans.<i>.<id> (locked answers, shown at the reveal), rev.<i>, ok.<i>.<id>
+ *  (a hand-flipped mark), n (questions picked so far, for the picking turn), peek.<id> = {i, of}, copy.<id> = i. */
+function fifthState(s: SharedStore, P: string, m: M, who: string[]) {
+  const board = m.board as Q5[];
+  const cur = s.get<number | null>(P + 'cur') ?? null;
+  const revealed = (i: number) => !!s.get(P + `rev.${i}`);
+  const ans = (i: number) => s.under<string>(P + `ans.${i}.`);
+  const right = (i: number, id: string) => { const o = s.get<boolean | null>(P + `ok.${i}.${id}`); return o ?? isRight(ans(i)[id], board[i]); };
+  const score = (id: string) => board.reduce((a, q, i) => a + (revealed(i) && right(i, id) ? q.grade : 0), 0);
+  const n = s.get<number>(P + 'n') ?? 0;
+  const picker = who[n % Math.max(1, who.length)];
+  const done = board.every((_, i) => revealed(i)) && cur == null;
+  return { board, cur, revealed, ans, right, score, picker, n, done };
+}
+
+function FifthGrader({ store, P, m, me, people, name }: { store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string }) {
+  const [draft, setDraft] = useState('');
+  const who = people.map((p) => p.identity);
+  const f = fifthState(store, P, m, who);
+  const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
+  const get = <T,>(k: string) => store.get<T>(P + k);
+  const cur = f.cur; const q = cur != null ? f.board[cur] : null;
+  const answers = cur != null ? f.ans(cur) : {};
+  const mine = answers[me];
+  const peek = get<{ i: number; of: string } | null>(`peek.${me}`) ?? null;
+  const copied = get<number | null>(`copy.${me}`);
+  const lockedOthers = people.filter((p) => p.identity !== me && answers[p.identity] !== undefined);
+  const allIn = who.every((id) => answers[id] !== undefined);
+  const winners = fifthWinners(f, who); const top = Math.max(0, ...who.map(f.score));
+  const scores = <span className="muted">{people.map((p) => `${p.identity === me ? 'You' : p.name} ${f.score(p.identity)}`).join(' · ')}</span>;
+
+  let body: React.ReactNode;
+  if (!q) {
+    body = (<>
+      {f.done ? <Big>Final scores</Big> : <Big>{f.picker === me ? 'Pick a question' : `${name(f.picker)} is picking a question`}</Big>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, width: '100%', maxWidth: 520 }}>
+        {f.board.map((b, i) => { const used = f.revealed(i); const canPick = !used && (f.picker === me || people.length === 1);
+          return (
+            <button key={i} className="btn" disabled={!canPick} onClick={() => { set({ cur: i, n: f.n + 1 }); setDraft(''); }}
+              style={{ minHeight: 48, justifyContent: 'space-between', display: 'flex', opacity: used ? 0.35 : 1, textDecoration: used ? 'line-through' : 'none' }}>
+              <span><strong>{GRADE[b.grade]} Grade</strong> {b.subject}</span><span className="muted">{b.grade} pt{b.grade > 1 ? 's' : ''}</span>
+            </button>); })}
+      </div>
+      {scores}
+      {f.done && <Good>{winners?.length ? `${winners.map(name).join(' & ')} ${winners.length > 1 ? 'are' : 'is'} smarter than a 5th grader — ${top} pts` : 'Everybody got schooled'}</Good>}
+    </>);
+  } else if (!f.revealed(cur!)) {
+    body = (<>
+      <span className="muted">{GRADE[q.grade]} Grade {q.subject} · {q.grade} pt{q.grade > 1 ? 's' : ''}</span>
+      <Big>{q.q}</Big>
+      {mine !== undefined ? <span className="muted">Locked in: <strong style={{ color: 'var(--text)' }}>{mine}</strong>{copied === cur ? ' (copied)' : ''}</span>
+        : <form onSubmit={(e) => { e.preventDefault(); const v = draft.trim(); if (v) { set({ [`ans.${cur}.${me}`]: v }); setDraft(''); } }} style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+            <input className="input" placeholder="Your answer" value={draft} onChange={(e) => setDraft(e.target.value)} style={{ width: 220 }} /><button className="btn btn-primary">Lock in</button>
+          </form>}
+      {peek && peek.i === cur && answers[peek.of] !== undefined && <Secret>You peeked: {name(peek.of)} said “{answers[peek.of]}”</Secret>}
+      {mine === undefined && people.length > 1 && (<Row>
+        {!peek && lockedOthers.map((p) => <button key={'p' + p.identity} className="btn" onClick={() => set({ [`peek.${me}`]: { i: cur, of: p.identity } })}>👀 Peek at {p.name}</button>)}
+        {copied == null && lockedOthers.map((p) => <button key={'c' + p.identity} className="btn" onClick={() => set({ [`copy.${me}`]: cur, [`ans.${cur}.${me}`]: answers[p.identity] })}>📋 Copy {p.name}</button>)}
+        {(!peek || copied == null) && !lockedOthers.length && <span className="muted" style={{ fontSize: 13 }}>Peek and Copy unlock once someone locks in{peek ? '' : ' · Peek left'}{copied == null ? ' · Copy left' : ''}</span>}
+      </Row>)}
+      <span className="muted" style={{ fontSize: 13 }}>{people.map((p) => `${p.identity === me ? 'You' : p.name} ${answers[p.identity] !== undefined ? '✓' : '…'}`).join(' · ')}</span>
+      <button className="btn btn-primary" onClick={() => set({ [`rev.${cur}`]: true })}>{allIn ? 'Reveal answer' : 'Reveal now'}</button>
+    </>);
+  } else {
+    body = (<>
+      <span className="muted">{GRADE[q.grade]} Grade {q.subject}</span>
+      <Big>{q.q}</Big>
+      <Good>{q.a}</Good>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 280 }}>
+        {people.map((p) => { const a = answers[p.identity]; const ok = f.right(cur!, p.identity); return (
+          <button key={p.identity} className="btn" title="Tap to flip right/wrong" onClick={() => set({ [`ok.${cur}.${p.identity}`]: !ok })}
+            style={{ justifyContent: 'space-between', display: 'flex', gap: 10 }}>
+            <span><strong>{p.identity === me ? 'You' : p.name}</strong>: {a ?? <span className="muted">no answer</span>}</span>
+            <span style={{ color: ok ? 'var(--good)' : 'var(--rec)' }}>{ok ? `✓ +${q.grade}` : '✗'}</span>
+          </button>); })}
+      </div>
+      <span className="muted" style={{ fontSize: 12 }}>Marked wrong but it’s right? Tap it.</span>
+      {scores}
+      <button className="btn btn-primary" onClick={() => set({ cur: null })}>Back to the board</button>
+    </>);
+  }
+  return <>{body}</>;
+}
+
 type Won = { by: string; price: number };
 /** With 3+ people the host is the moderator: puts items up, sells them, doesn't bid. With 2, the host bids too. */
 const auctionMod = (m: M, who: string[]): string | null => (m.host && who.length >= 3 && who.includes(m.host) ? m.host : null);
