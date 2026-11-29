@@ -45,6 +45,11 @@ Live: **https://theboys.space** · Branch: `build/m1` (production; every push de
 - **Running list**: 5 slots per person with prices and $ left, on the board and in the episode-video caption.
 - Verified with 3 local tabs (live bid → claim, blind reveal, budget cap, guests can’t see the pool).
 
+## Fixed 2026-11-29 — Library downloads
+- Tracks split into parts (someone rejoined/reloaded mid-episode) failed to download: the 2nd save dialog opened long after the click, so Chrome blocked it (SecurityError) and the whole download failed. Now `/api/library` reports `parts` per track and the Library shows one button per part; `/api/library/files?part=` returns just that part.
+- `downloadJoined` opens the save dialog before any network request (Chrome needs a fresh click); if the dialog isn't allowed it falls back to an in-memory file instead of failing.
+- An unreadable chunk no longer fails the file: video skips it, WAV gets silence of the same length (keeps sync); the button says how many were unreadable. Nothing in storage is changed or deleted.
+
 ## Instinct agenda (P1)
 Instinct emails the agenda → inbound-email service (Postmark/CloudMailin) → `POST /api/agenda?token=<AGENDA_TOKEN>` → saved to R2 `agenda/latest.json`. Studio Plan shows "Agenda from <date> · Use it" and auto-applies a fresh one (≤3 days) if the plan hasn't been touched. Parser strips bullets, numbers, times, durations, greetings and signatures.
 

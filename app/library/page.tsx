@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { TopNav } from '@/components/TopNav';
 import { downloadJoined } from '@/lib/recorder/download';
 
-type Track = { person: string; track: string; chunks: number; bytes: number; ext: string };
+type Part = { id: string; chunks: number; bytes: number };
+type Track = { person: string; track: string; chunks: number; bytes: number; ext: string; parts?: Part[] };
 type Mark = { t: number; by: string; type?: string; label?: string };
 type Session = { id: string; last: number; meta: { title?: string; startedAt?: number; durationMs?: number; people?: Record<string, string>; markers?: Mark[]; events?: Mark[] } | null; tracks: Track[] };
 
@@ -32,19 +33,21 @@ export default function Library() {
   const remove = async (id: string) => { setConfirmDel(null); setBusy((b) => ({ ...b, [id]: 'Deleting…' })); await fetch(`/api/library?session=${id}`, { method: 'DELETE' }); await load(); };
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const download = async (s: Session, t: Track) => {
-    const key = `${s.id}/${t.person}/${t.track}`;
-    const q = new URLSearchParams({ session: s.id, person: t.person, track: t.track });
+  /** One click = one file. A track split into parts (someone rejoined or reloaded) gets a button per part, so each save dialog has its own click. */
+  const download = async (s: Session, t: Track, part: Part | null, n: number, key: string) => {
+    const label = part && (t.parts?.length ?? 0) > 1 ? ` (part ${n})` : '';
+    const name = `${(s.meta?.title ?? s.id).replace(/[^\w -]+/g, '')} - ${t.track === 'active' ? 'Everyone' : personName(t.person)} - ${LABEL[t.track] ?? t.track}${label}`;
+    const q = new URLSearchParams({ session: s.id, person: t.person, track: t.track, ...(part ? { part: part.id } : {}) });
     setBusy((b) => ({ ...b, [key]: 'Preparing…' }));
-    const r = await fetch(`/api/library/files?${q}`); if (!r.ok) throw new Error('list failed');
-    const { parts } = (await r.json()) as { parts: { part: string; urls: string[]; sizes: number[] }[] };
-    for (let i = 0; i < parts.length; i++) {
-      const label = parts.length > 1 ? ` (part ${i + 1})` : '';
-      const name = `${(s.meta?.title ?? s.id).replace(/[^\w -]+/g, '')} - ${t.track === 'active' ? 'Everyone' : personName(t.person)} - ${LABEL[t.track] ?? t.track}${label}`;
-      await downloadJoined(parts[i].urls, parts[i].sizes, name, t.ext, (pct) => setBusy((b) => ({ ...b, [key]: `${parts.length > 1 ? `Part ${i + 1}: ` : ''}${pct}%` })));
-    }
-    setBusy((b) => { const c = { ...b }; delete c[key]; return c; });
+    const list = async () => {
+      const r = await fetch(`/api/library/files?${q}`); if (!r.ok) throw new Error(`Couldn’t list the files (${r.status})`);
+      const { parts } = (await r.json()) as { parts: { part: string; urls: string[]; sizes: number[] }[] };
+      return { urls: parts.flatMap((p) => p.urls), sizes: parts.flatMap((p) => p.sizes) };
+    };
+    const res = await downloadJoined(list, name, t.ext, (pct) => setBusy((b) => ({ ...b, [key]: `${pct}%` })));
+    setBusy((b) => { const c = { ...b }; if (typeof res === 'number' && res > 0) c[key] = `Saved · ${res} chunk${res > 1 ? 's' : ''} unreadable`; else delete c[key]; return c; });
   };
+  const fail = (key: string) => (e: unknown) => { console.error('Download failed', key, e); setBusy((b) => ({ ...b, [key]: 'Failed — tap to retry' })); };
 
   return (
     <>
@@ -77,11 +80,14 @@ export default function Library() {
                   <button className="btn" onClick={() => exportMarks(s, 'csv')}>CSV</button><button className="btn" onClick={() => exportMarks(s, 'json')}>JSON</button>
                 </div>) : null}
               {tracks.map((t) => {
-                const key = `${s.id}/${t.person}/${t.track}`;
+                const base = `${s.id}/${t.person}/${t.track}`;
+                const parts = t.parts && t.parts.length > 1 ? t.parts : null;
+                const btn = (key: string, part: Part | null, n: number, text: string) => (
+                  <button key={key} className="btn" disabled={!!busy[key] && !busy[key].startsWith('Failed') && !busy[key].startsWith('Saved')} onClick={() => download(s, t, part, n, key).catch(fail(key))}>{busy[key] ?? text}</button>);
                 return (
-                  <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-                    <span style={{ flex: 1 }}><strong>{t.track === 'active' ? 'Everyone' : personName(t.person)}</strong> <span className="muted">· {LABEL[t.track] ?? t.track} · {mb(t.bytes)}</span></span>
-                    <button className="btn" disabled={!!busy[key] && !busy[key].startsWith('Failed')} onClick={() => download(s, t).catch(() => setBusy((b) => ({ ...b, [key]: 'Failed — tap to retry' })))}>{busy[key] ?? 'Download'}</button>
+                  <div key={base} style={{ display: 'flex', alignItems: 'center', gap: 12, borderTop: '1px solid var(--line)', paddingTop: 10, flexWrap: 'wrap' }}>
+                    <span style={{ flex: 1 }}><strong>{t.track === 'active' ? 'Everyone' : personName(t.person)}</strong> <span className="muted">· {LABEL[t.track] ?? t.track} · {mb(t.bytes)}{parts ? ` · ${parts.length} parts` : ''}</span></span>
+                    {parts ? parts.map((p, i) => btn(`${base}/${p.id}`, p, i + 1, `Part ${i + 1} · ${mb(p.bytes)}`)) : btn(base, null, 1, 'Download')}
                   </div>);
               })}
             </section>);

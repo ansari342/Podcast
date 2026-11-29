@@ -16,9 +16,10 @@ export async function GET(req: Request) {
     for (const o of r.Contents ?? []) { keys.push(o.Key!); sizes.set(o.Key!, o.Size ?? 0); } token = r.IsTruncated ? r.NextContinuationToken : undefined;
   } while (token);
   keys.sort();
+  const only = u.searchParams.get('part'); // optional: just one part
   // Group by part: each part is one continuous recording and joins into one playable file.
   const parts = new Map<string, string[]>();
   for (const k of keys) { const f = k.slice(prefix.length); const part = f.includes('-') ? f.split('-')[0] : '0'; parts.set(part, [...(parts.get(part) ?? []), k]); }
-  const out = await Promise.all([...parts].map(async ([part, ks]) => ({ part, sizes: ks.map((k) => sizes.get(k) ?? 0), urls: await Promise.all(ks.map((Key) => getSignedUrl(c.client, new GetObjectCommand({ Bucket: c.bucket, Key }), { expiresIn: 6 * 3600 }))) })));
+  const out = await Promise.all([...parts].filter(([p]) => !only || p === only).map(async ([part, ks]) => ({ part, sizes: ks.map((k) => sizes.get(k) ?? 0), urls: await Promise.all(ks.map((Key) => getSignedUrl(c.client, new GetObjectCommand({ Bucket: c.bucket, Key }), { expiresIn: 6 * 3600 }))) })));
   return NextResponse.json({ parts: out });
 }
