@@ -50,6 +50,8 @@ Live: **https://theboys.space** · Branch: `build/m1` (production; every push de
 - `downloadJoined` opens the save dialog before any network request (Chrome needs a fresh click); if the dialog isn't allowed it falls back to an in-memory file instead of failing.
 - An unreadable chunk no longer fails the file: video skips it, WAV gets silence of the same length (keeps sync); the button says how many were unreadable. Nothing in storage is changed or deleted.
 
+- **Download all** (per episode, Library header): pick a folder once (`showDirectoryPicker`); `downloadEpisode` creates `<title> (<date>)/` inside it and streams every track into it — each part stays its own file (`… (part N)`), never merged — plus `markers.csv`/`markers.json`. One failing file doesn't stop the rest (button lists failures). Other browsers: each file downloads normally. Verified headless with OPFS standing in for the folder.
+
 ## Auction draft: moderator (2026-11-29)
 - With 3+ people, whoever presses Play (`m.host`) is the **moderator**: sees the pool, puts items up, taps “Sold to X for $N” (live) or reveals (blind), can undo. They don’t bid, have no list, and aren’t in the “Best list?” vote. The other two bid; they never see the pool, only the item that’s up. With 2 people the host still bids (old behaviour). Helpers `auctionMod` / `auctionBidders` in `GameBoard.tsx`.
 - Verified with 3 local tabs: only the moderator sees the pool and has no bid box; bidders get bid boxes once an item is up; Sold records the sale; 2 list columns.

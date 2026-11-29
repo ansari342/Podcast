@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { TopNav } from '@/components/TopNav';
-import { downloadJoined, downloadParts } from '@/lib/recorder/download';
+import { downloadEpisode, downloadJoined, downloadParts, type EpisodeFile } from '@/lib/recorder/download';
 
 type Part = { id: string; chunks: number; bytes: number };
 type Track = { person: string; track: string; chunks: number; bytes: number; ext: string; parts?: Part[] };
@@ -12,6 +12,11 @@ const LABEL: Record<string, string> = { active: 'Episode video', camera_raw: 'Ca
 const tc = (ms: number) => { const s = Math.max(0, ms / 1000); const p = (n: number) => String(Math.floor(n)).padStart(2, '0'); return `${p(s / 3600)}:${p((s / 60) % 60)}:${p(s % 60)}.${String(Math.floor(ms % 1000)).padStart(3, '0')}`; };
 function saveText(name: string, text: string, type: string) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30_000); }
 /** L3: markers and game/sound/debate events as CSV (timecode from the start of the recording) and JSON. */
+function marksText(s: Session, kind: 'csv' | 'json') {
+  const rows = [...(s.meta?.markers ?? []).map((m) => ({ ...m, type: 'marker', label: '' })), ...(s.meta?.events ?? [])].sort((a, b) => a.t - b.t);
+  return kind === 'json' ? JSON.stringify(rows, null, 2)
+    : ['timecode,seconds,type,label,by', ...rows.map((r) => [tc(r.t), (r.t / 1000).toFixed(3), r.type, JSON.stringify(r.label ?? ''), JSON.stringify(r.by ?? '')].join(','))].join('\n');
+}
 function exportMarks(s: Session, kind: 'csv' | 'json') {
   const rows = [...(s.meta?.markers ?? []).map((m) => ({ ...m, type: 'marker', label: '' })), ...(s.meta?.events ?? [])].sort((a, b) => a.t - b.t);
   const base = (s.meta?.title ?? s.id).replace(/[^\w -]+/g, '');
@@ -48,6 +53,28 @@ export default function Library() {
       : await downloadJoined(() => list(), name, t.ext, (pct) => setBusy((b) => ({ ...b, [key]: `${pct}%` })));
     setBusy((b) => { const c = { ...b }; if (typeof res === 'number' && res > 0) c[key] = `Saved · ${res} chunk${res > 1 ? 's' : ''} unreadable`; else delete c[key]; return c; });
   };
+  const listFor = (s: Session, t: Track) => async (part?: string) => {
+    const q = new URLSearchParams({ session: s.id, person: t.person, track: t.track, ...(part ? { part } : {}) });
+    const r = await fetch(`/api/library/files?${q}`); if (!r.ok) throw new Error(`Couldn’t list the files (${r.status})`);
+    const { parts } = (await r.json()) as { parts: { part: string; urls: string[]; sizes: number[] }[] };
+    return { urls: parts.flatMap((p) => p.urls), sizes: parts.flatMap((p) => p.sizes) };
+  };
+  /** Every file of the episode into one folder you pick: all tracks (parts as separate files), markers CSV + JSON. */
+  const downloadAll = async (s: Session) => {
+    const key = `all/${s.id}`; const title = (s.meta?.title ?? s.id).replace(/[^\w -]+/g, '').trim() || s.id;
+    const date = new Date(s.meta?.startedAt ?? s.last).toISOString().slice(0, 10);
+    const files: EpisodeFile[] = s.tracks.map((t) => ({ kind: 'track', ext: t.ext, name: `${t.track === 'active' ? 'Everyone' : personName(t.person)} - ${LABEL[t.track] ?? t.track}`,
+      parts: t.parts && t.parts.length ? t.parts.map((p) => p.id) : [''], list: (part: string) => listFor(s, t)(part || undefined) }));
+    if (s.meta?.markers?.length || s.meta?.events?.length)
+      files.push({ kind: 'text', name: 'markers.csv', text: marksText(s, 'csv'), type: 'text/csv' }, { kind: 'text', name: 'markers.json', text: marksText(s, 'json'), type: 'application/json' });
+    setBusy((b) => ({ ...b, [key]: 'Preparing…' }));
+    const res = await downloadEpisode(`${title} (${date})`, files, (label) => setBusy((b) => ({ ...b, [key]: label })));
+    setBusy((b) => { const c = { ...b }; delete c[key];
+      if (res && res.failed.length) c[key] = `Failed: ${res.failed.join(', ')} — tap to retry`;
+      else if (res && res.missing) c[key] = `Saved · ${res.missing} chunk${res.missing > 1 ? 's' : ''} unreadable`;
+      else if (res) c[key] = 'Saved ✓';
+      return c; });
+  };
   const fail = (key: string) => (e: unknown) => { console.error('Download failed', key, e); setBusy((b) => ({ ...b, [key]: 'Failed — tap to retry' })); };
 
   return (
@@ -71,6 +98,8 @@ export default function Library() {
                 <h2 style={{ fontSize: 20 }}>{s.meta?.title ?? 'Untitled episode'}</h2>
                 <span className="muted" style={{ fontSize: 13 }}>{new Date(s.meta?.startedAt ?? s.last).toLocaleString()}{s.meta?.durationMs ? ` · ${Math.round(s.meta.durationMs / 60000)} min` : ''}</span>
                 <span style={{ flex: 1 }} />
+                {(() => { const k = `all/${s.id}`; const b = busy[k]; const idle = !b || b.startsWith('Failed') || b.startsWith('Saved');
+                  return <button className="btn btn-primary" disabled={!idle || !s.tracks.length} title="Pick a folder; every file of this episode is saved into it" onClick={() => downloadAll(s).catch(fail(k))}>{b ?? `Download all · ${mb(s.tracks.reduce((a, t) => a + t.bytes, 0))}`}</button>; })()}
                 {confirmDel === s.id
                   ? <><span style={{ fontSize: 13 }}>Delete this episode for everyone? This can’t be undone.</span><button className="btn btn-rec" style={{ borderRadius: 8 }} onClick={() => remove(s.id)}>Delete</button><button className="btn" onClick={() => setConfirmDel(null)}>Keep</button></>
                   : <button className="btn" style={{ background: 'transparent' }} disabled={!!busy[s.id]} onClick={() => setConfirmDel(s.id)}>{busy[s.id] ?? 'Delete'}</button>}

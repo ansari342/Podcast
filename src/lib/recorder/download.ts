@@ -57,6 +57,42 @@ export async function downloadParts(parts: { id: string }[], list: (id: string) 
   return missing;
 }
 
+export type EpisodeFile =
+  | { kind: 'track'; name: string; ext: string; parts: string[]; list: (part: string) => Promise<ChunkList> }
+  | { kind: 'text'; name: string; text: string; type: string };
+/**
+ * "Download all" for an episode: pick a folder ONCE, then every track (each part as its own file) and the marker files
+ * stream into a subfolder named after the episode. Without folder access (Safari/Firefox) each file downloads normally.
+ * One bad file doesn't stop the rest; returns how many files failed and how many chunks were unreadable.
+ */
+export async function downloadEpisode(folder: string, files: EpisodeFile[], onProgress: (label: string) => void): Promise<false | { failed: string[]; missing: number }> {
+  const dirPicker = (window as unknown as { showDirectoryPicker?: DirPicker }).showDirectoryPicker;
+  let dir: FileSystemDirectoryHandle | null = null;
+  if (dirPicker) {
+    try { const root = await dirPicker({ mode: 'readwrite', id: 'library' }); dir = await root.getDirectoryHandle(folder, { create: true }); }
+    catch (e) { if ((e as Error).name === 'AbortError') return false; dir = null; }
+  }
+  const failed: string[] = []; let missing = 0;
+  const open = async (file: string) => (dir ? (await dir.getFileHandle(file, { create: true })).createWritable() : null);
+  for (let k = 0; k < files.length; k++) {
+    const f = files[k]; const step = `File ${k + 1}/${files.length}`;
+    try {
+      if (f.kind === 'text') {
+        const out = await open(f.name);
+        if (out) { await out.write(new Blob([f.text], { type: f.type })); await out.close(); }
+        else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f.text], { type: f.type })); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30_000); }
+        continue;
+      }
+      for (let i = 0; i < f.parts.length; i++) {
+        const file = f.parts.length > 1 ? `${f.name} (part ${i + 1})` : f.name;
+        const out = await open(`${file}.${f.ext}`);
+        missing += await writeJoined(out, await f.list(f.parts[i]), file, f.ext, (pct) => onProgress(`${step}${f.parts.length > 1 ? `, part ${i + 1}` : ''}: ${pct}%`));
+      }
+    } catch (e) { console.error('Download all: failed', f.name, e); failed.push(f.name); }
+  }
+  return { failed, missing };
+}
+
 const mimeOf = (ext: string) => (ext === 'wav' ? 'audio/wav' : ext === 'mp4' ? 'video/mp4' : 'video/webm');
 
 /** Streams one part's chunks to `out` (or builds an in-memory file when there's no writable). Returns unreadable-chunk count. */
