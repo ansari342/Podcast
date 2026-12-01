@@ -2,7 +2,8 @@ import { after, NextResponse } from 'next/server';
 import { canUseRoom, whoami } from '@/lib/auth';
 import { s3 } from '@/lib/server/s3';
 import { analyze, CSV_ONLY, mergeVideos, type AnalyticsData, type VideoStat } from '@/lib/analytics';
-import { DATA_KEY, linkStatus, loadData as load, loadLink, saveData as save, sync, unlink } from '@/lib/server/youtube';
+import { CHANNEL_ID } from '@/lib/config';
+import { DATA_KEY, enrichFromFeeds, linkStatus, loadData as load, loadLink, saveData as save, sync, unlink } from '@/lib/server/youtube';
 import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,14 @@ export async function GET(req: Request) {
   try {
   const link = await loadLink();
   if (link && Date.now() - (link.syncedAt ?? 0) > STALE) after(() => sync().catch((e) => console.warn('YouTube sync failed:', (e as Error).message)));
-  return reply(await load());
+  let data = await load();
+  // Real ids, publish dates and new uploads from the channel's public feeds (at most every 3 hours).
+  if (data && Date.now() - (data.feedsAt ?? 0) > 3 * 3600_000) {
+    const e = await enrichFromFeeds(data.videos, link?.channelId ?? CHANNEL_ID);
+    data = { ...data, videos: e.videos, feedsAt: Date.now() };
+    if (await whoami(req)) await save(data);
+  }
+  return reply(data);
   } catch { return NextResponse.json({ error: 'Couldn’t read the saved analytics. Try again.' }, { status: 503 }); }
 }
 

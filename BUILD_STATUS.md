@@ -90,3 +90,10 @@ R2: bucket `studio-three-recordings`, token scoped to that bucket (Object Read &
 
 ## Deployment
 Vercel project `podcast` (prj_sH7X1srWqmvap8Tr4K3fJ3E3y6sN), team ansari342-2369s-projects. Next.js pinned to 15.5.29+ (Vercel blocks older 15.5.x, CVE-2025-66478).
+
+### Analytics redesign (Shorts / VODs, trending, concrete picks)
+- Separate Shorts and VODs tabs; lift is per format and defaults to the last 90 days (falls back to all uploads if fewer than 4).
+- "Do this next" (`src/lib/recommend.ts`): names an exact game from the Games tab, a concrete story prompt, a trend to copy, and an edit tip, each citing the videos it is based on.
+- Trending (`src/lib/trends.ts`, `/api/trends`): public Shorts/long-form feeds of peer podcasts (edit `PEERS`), last 21 days ranked by views per day, plus a YouTube search of podcast uploads from the last 7 days when YouTube is connected.
+- Timestamped moments (rewatch spikes, drop-offs) come from YouTube Analytics retention, so they need Connect YouTube (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET in Vercel).
+- Own public feeds fill real video ids, links and new uploads every 3 h (`YT_CHANNEL_ID`, default in `src/lib/config.ts`).

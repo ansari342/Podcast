@@ -27,9 +27,14 @@ export type VideoStat = {
   stayedPct?: number;       // Shorts: "Stayed to watch (%)" — the hook, viewed vs swiped away
   topics: string[];         // auto-tagged from the title; editable on the Analytics page
   topicsEdited?: boolean;
-  formatEdited?: boolean;   // set by hand on the Analytics page; kept on every import
+  formatEdited?: boolean;
+  moments?: Moment[];        // from the retention curve (YouTube API): link with ?t=<sec>
+  desc?: string;           // first lines of the YouTube description (from the public feed)   // set by hand on the Analytics page; kept on every import
 };
-export type AnalyticsData = { videos: VideoStat[]; updatedAt: number; source: 'csv' | 'api'; from?: string };
+/** A point in a video worth looking at: a rewatch spike / above-average stretch (good) or a drop-off (bad). */
+export type Moment = { t: number; kind: 'spike' | 'strong' | 'drop' | 'weak'; label: string };
+export const videoUrl = (v: { id: string; format: Format }, t?: number) => /^[\w-]{11}$/.test(v.id) ? (v.format === 'short' && !t ? `https://www.youtube.com/shorts/${v.id}` : `https://youtu.be/${v.id}${t ? `?t=${Math.floor(t)}` : ''}`) : undefined;
+export type AnalyticsData = { videos: VideoStat[]; updatedAt: number; source: 'csv' | 'api'; from?: string; feedsAt?: number };
 
 /* ---------------------------------------------------------------- CSV import */
 
@@ -84,7 +89,7 @@ export function videosFromCsv(text: string): VideoStat[] {
     const type = (g('type') ?? '').toLowerCase();
     const format: Format = /short/.test(type) || /#shorts?\b/i.test(title) || (!type && durationSec != null && durationSec <= 180) ? 'short' : /live/.test(type) ? 'live' : 'long';
     out.push({
-      id: id || slug(title), title, publishedAt: date(g('published')), durationSec, format,
+      id: id || `title:${slug(title)}`, title, publishedAt: date(g('published')), durationSec, format,
       views: num(g('views')) ?? 0, watchHours: num(g('watch')), avgViewSec: secs(g('avd')), avgPctViewed: num(g('apv')),
       impressions: num(g('impressions')), ctr: num(g('ctr')), subs: num(g('subs')), likes: num(g('likes')),
       comments: num(g('comments')), shares: num(g('shares')), stayedPct: num(g('stayed')), topics: tagTopics(title),
@@ -94,6 +99,7 @@ export function videosFromCsv(text: string): VideoStat[] {
   return out;
 }
 
+export const normTitle = (s: string) => s.toLowerCase().replace(/#\w+/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
 /**
@@ -141,7 +147,7 @@ export const TOPICS: [string, RegExp][] = [
   ['Desi & culture', /\b(pakistan(i)?|karachi|lahore|islamabad|desi|india(n)?|bollywood|urdu|hindi|eid|ramadan|chai|biryani|aunt(y|ies)|rishta|dramas?)\b/i],
   ['News', /\b(news|president|election|trump|biden|congress|government|law|court|war|police|tariffs?|economy|viral|trend(ing)?|controversy|scandal|drama)\b/i],
   ['Debate & hot takes', /\b(debates?|hot take|unpopular opinion|overrated|underrated|vs\.?|versus|would you rather|who wins|better|worst|best|ranking|ranked|rank|s tier|tier|argue|controversial|op)\b/i],
-  ['Story time', /\b(story ?time|storytime|craziest|embarrassing|confess|confession|that time|worst day|caught)\b/i],
+  ['Story time', /\b(story ?time|storytime|craziest|embarrassing|confess|confession|that time|our friend|weird(est)?|habits?|exposed?|believes|showers?|worst day|caught)\b/i],
 ];
 export function tagTopics(title: string): string[] {
   const t = TOPICS.filter(([, re]) => re.test(title)).map(([n]) => n);
