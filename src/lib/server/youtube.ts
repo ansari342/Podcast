@@ -171,11 +171,14 @@ export async function searchPodcasts(format: 'short' | 'long') {
  * Fills in real video ids, publish dates and current views for rows that came from a CSV (which has neither ids nor
  * dates when exported without them), by matching titles against the channel's public feeds. No sign-in needed.
  */
-export async function enrichFromFeeds(videos: import('@/lib/analytics').VideoStat[], channelId: string) {
+export async function fetchOwnFeeds(channelId: string) {
   const { parseFeed } = await import('@/lib/trends');
-  const feeds = await Promise.all((['short', 'long'] as const).map(async (f) => {
+  return Promise.all((['short', 'long'] as const).map(async (f) => {
     try { const r = await fetch(`https://www.youtube.com/feeds/videos.xml?playlist_id=${f === 'short' ? 'UUSH' : 'UULF'}${channelId.slice(2)}`, { cache: 'no-store' }); return r.ok ? parseFeed(await r.text(), f) : []; } catch { return []; }
   }));
+}
+/** Pure: applies already-fetched feeds to a video list. */
+export function applyFeeds(videos: import('@/lib/analytics').VideoStat[], feeds: import('@/lib/trends').FeedVideo[][]) {
   const byTitle = new Map(feeds.flat().map((f) => [normTitle(f.title), f]));
   let changed = false;
   const out = videos.map((v) => {
