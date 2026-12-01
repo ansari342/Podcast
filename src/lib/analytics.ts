@@ -4,7 +4,7 @@
  *
  * Data in: YouTube Studio → Analytics → Advanced mode → Export current view → CSV ("Table data.csv", one row per video).
  * Stored as `analytics/videos.json` in the bucket (see /api/analytics). Read it with GET /api/analytics → { data, insights }.
- * A future YouTube Analytics API sync only has to write the same `VideoStat` rows.
+ * The YouTube Analytics API sync (src/lib/server/youtube.ts) writes the same `VideoStat` rows; both sources merge per video.
  */
 
 export type Format = 'short' | 'long' | 'live';
@@ -100,7 +100,8 @@ export function mergeVideos(old: VideoStat[], incoming: VideoStat[]): VideoStat[
   const map = new Map(old.map((v) => [v.id, v]));
   for (const v of incoming) {
     const prev = map.get(v.id);
-    map.set(v.id, prev?.topicsEdited ? { ...prev, ...v, topics: prev.topics, topicsEdited: true } : { ...prev, ...v });
+    const known = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as VideoStat; // e.g. the API has no CTR: keep the CSV's
+    map.set(v.id, prev?.topicsEdited ? { ...prev, ...known, topics: prev.topics, topicsEdited: true } : { ...prev, ...known });
   }
   return [...map.values()];
 }

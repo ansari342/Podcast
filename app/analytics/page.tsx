@@ -4,7 +4,8 @@ import { TopNav } from '@/components/TopNav';
 import { fmtLift, fmtNum, topicFit, videosFromCsv, type AnalyticsData, type Group, type Insights, type VideoStat } from '@/lib/analytics';
 import { unzipText } from '@/lib/unzip';
 
-type Resp = { data: AnalyticsData | null; insights: Insights | null; storage?: boolean; error?: string };
+type YT = { configured: boolean; connected: boolean; channelTitle?: string; connectedBy?: string; syncedAt?: number; lastError?: string };
+type Resp = { data: AnalyticsData | null; insights: Insights | null; youtube?: YT; storage?: boolean; error?: string };
 
 /** Analytics (C2, C4): YouTube Studio export in → what works on the channel → ideas for this week's agenda. */
 export default function Analytics() {
@@ -18,6 +19,17 @@ export default function Analytics() {
   const [confirmClear, setConfirmClear] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
+  const [yt, setYt] = useState<{ busy?: boolean; msg?: string; err?: string }>({});
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get('yt') || q.get('yt_error')) { setYt({ msg: q.get('yt') ? 'YouTube connected.' : undefined, err: q.get('yt_error') ?? undefined }); history.replaceState(null, '', '/analytics'); }
+  }, []);
+  const syncNow = async () => {
+    setYt({ busy: true }); const res = await fetch('/api/analytics', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sync: true }) });
+    const j = await res.json(); if (res.ok) { setR(j); setYt({ msg: `Synced ${j.data?.videos.length ?? 0} videos.` }); } else setYt({ err: j.error ?? 'Sync failed.' });
+  };
+  const disconnect = async () => { setConfirmUnlink(false); await fetch('/api/analytics?youtube=1', { method: 'DELETE' }); await load(); };
   const load = () => fetch('/api/analytics').then((x) => x.json()).then(setR).catch(() => setR({ data: null, insights: null, error: 'Couldn’t load analytics.' }));
   useEffect(() => { void load(); }, []);
 
@@ -71,13 +83,33 @@ export default function Analytics() {
           {r?.data && <span className="muted" style={{ fontSize: 13 }}>{r.data.videos.length} videos · updated {new Date(r.data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>}
         </div>
 
+        <section className="panel" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <strong>{r?.youtube?.connected ? `YouTube: ${r.youtube.channelTitle}` : 'Connect the channel'}</strong>
+              <div className="muted" style={{ fontSize: 13 }}>{r?.youtube?.connected
+                ? `Connected by ${r.youtube.connectedBy} · ${r.youtube.syncedAt ? `synced ${new Date(r.youtube.syncedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'not synced yet'} · refreshes on its own every 6 hours`
+                : 'Sign in with the Google account that owns the channel. Read-only: views, watch time, retention, subscribers.'}</div>
+            </div>
+            {r?.youtube?.connected
+              ? <><button className="btn btn-primary" disabled={yt.busy} onClick={syncNow}>{yt.busy ? 'Syncing…' : 'Sync now'}</button>
+                {confirmUnlink ? <><button className="btn btn-rec" style={{ borderRadius: 8 }} onClick={disconnect}>Disconnect</button><button className="btn" onClick={() => setConfirmUnlink(false)}>Keep</button></>
+                  : <button className="btn" style={{ background: 'transparent' }} onClick={() => setConfirmUnlink(true)}>Disconnect</button>}</>
+              : <a className="btn btn-primary" aria-disabled={r?.youtube?.configured === false} href="/api/analytics/youtube/connect">Connect YouTube</a>}
+          </div>
+          {r?.youtube && !r.youtube.configured && !r.youtube.connected && <span style={{ color: 'var(--warn)', fontSize: 13 }}>Google sign-in isn’t set up on the server yet (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel).</span>}
+          {r?.youtube?.lastError && !yt.err && <span style={{ color: 'var(--warn)', fontSize: 13 }}>Last sync failed: {r.youtube.lastError}</span>}
+          {yt.msg && <span style={{ color: 'var(--good)', fontSize: 13 }}>{yt.msg}</span>}
+          {yt.err && <span style={{ color: 'var(--warn)', fontSize: 13 }}>{yt.err}</span>}
+        </section>
+
         <section className="panel" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); void upload(e.dataTransfer.files); }}
           style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10, border: `1px dashed ${drag ? 'var(--accent)' : 'var(--line)'}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <strong style={{ flex: 1 }}>{r?.data ? 'Update with a new export' : 'Bring in your YouTube Studio numbers'}</strong>
+            <div style={{ flex: 1, minWidth: 220 }}><strong>Studio export (optional)</strong><div className="muted" style={{ fontSize: 13 }}>Adds impressions and click-through rate, which the API doesn’t share. Also works without connecting.</div></div>
             <input ref={file} type="file" accept=".csv,.zip,text/csv,application/zip" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
-            <button className="btn btn-primary" disabled={busy || r?.storage === false} onClick={() => file.current?.click()}>{busy ? 'Reading…' : 'Upload export'}</button>
+            <button className="btn" disabled={busy || r?.storage === false} onClick={() => file.current?.click()}>{busy ? 'Reading…' : 'Upload export'}</button>
           </div>
           <ol className="muted" style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.6 }}>
             <li>YouTube Studio → <strong>Analytics</strong> → <strong>Advanced mode</strong> (top right).</li>
