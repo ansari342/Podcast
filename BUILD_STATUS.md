@@ -14,6 +14,7 @@ Live: **https://theboys.space** · Branch: `build/m1` (production; every push de
 - **Overlays** (AO): prompt → emoji sticker + anchor (`src/lib/overlay.ts`); the wearer's browser tracks their face (MediaPipe) and broadcasts the box; drawn on every screen and in the active video.
 - **Topics** (`/api/topics`): Google News RSS (top/entertainment/sports/tech) + evergreen debates; "Add to plan".
 - **Library** (`/library`, `/api/library`, `/api/library/files`): lists sessions from the bucket; downloads join chunks in the browser (WAV joined properly, WebM concatenated per part).
+- **Analytics** (`/analytics`, `/api/analytics`, `src/lib/analytics.ts`): upload the YouTube Studio export (Advanced mode → Export → CSV; the .zip or `Table data.csv`), parsed in the browser, merged per video into R2 `analytics/videos.json`. `analyze()` compares each video to the median of its format (Shorts vs long form) and reports topics (auto-tagged from titles, editable), formats, episode length, publish day, retention, Shorts hooks (Stayed to watch) and title CTR patterns, plus suggestions that "Add to this week's agenda" appends to `agenda/latest.json` (signed-in JSON POST to `/api/agenda`). Studio Topics gets a "Works for us" filter/badge via `topicFit()` (C2/C4). Reuse: `GET /api/analytics` → `{ data, insights }`. **YouTube API** (`src/lib/server/youtube.ts`, `/api/analytics/youtube/connect|callback`): "Connect YouTube" → Google OAuth (read-only scopes) → refresh token encrypted with AUTH_SECRET in R2 `analytics/youtube.json`; sync pulls every upload (Data API) + lifetime per-video metrics (Analytics API), merged with CSV rows (CSV still supplies impressions/CTR). Auto-syncs on GET when >6 h old (`after()`), or "Sync now". Needs env `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; redirect URI `<origin>/api/analytics/youtube/callback`.
 - **Fix this** (`src/lib/fixThis.ts`): restarts camera/mic, falls back to default devices, listens for mic signal, checks connection and free space.
 
 ## Added in pass 3
@@ -84,7 +85,7 @@ R2: bucket `studio-three-recordings`, token scoped to that bucket (Object Read &
 ## Next up
 1. Record a 2-minute test with 2–3 people on separate machines with a set on and one phone companion; confirm the Library downloads play (incl. Phone camera).
 3. Server-side render that joins chunks into MP4 (R7) — the browser join is fine for WebM but large episodes are slow to download chunk by chunk.
-4. Topics ranked by channel performance (C4, needs YouTube Analytics).
+4. ~~Topics ranked by channel performance (C4)~~ done on /analytics (YouTube API + CSV).
 5. AI-generated overlay images instead of emoji (AO3) — swap `pickSticker`.
 
 ## Deployment
