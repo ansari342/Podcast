@@ -2,6 +2,7 @@ import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { NextResponse } from 'next/server';
 import { canUseRoom, whoami } from '@/lib/auth';
 import { s3 } from '@/lib/server/s3';
+import { isMissing } from '@/lib/server/youtube';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,8 @@ async function addFromAnalytics(req: Request) {
   const add = Array.isArray(b.add) ? b.add.map((x) => String(x).trim().slice(0, 140)).filter(Boolean).slice(0, 15) : [];
   if (!add.length) return NextResponse.json({ error: 'Nothing to add' }, { status: 400 });
   let cur: { subject: string; from: string; receivedAt: number; items: string[] } | null = null;
-  try { const r = await c.client.send(new GetObjectCommand({ Bucket: c.bucket, Key: KEY })); cur = JSON.parse(await r.Body!.transformToString()); } catch { /* none yet */ }
+  try { const r = await c.client.send(new GetObjectCommand({ Bucket: c.bucket, Key: KEY })); cur = JSON.parse(await r.Body!.transformToString()); }
+  catch (e) { if (!isMissing(e)) return NextResponse.json({ error: 'Couldn’t read the current agenda; nothing changed.' }, { status: 503 }); }
   const fresh = cur && Date.now() - cur.receivedAt < 7 * 864e5;
   const items = fresh ? [...cur!.items, ...add.filter((a) => !cur!.items.includes(a))].slice(0, 25) : add;
   const agenda = { subject: fresh ? cur!.subject : 'This week (from Analytics)', from: fresh ? cur!.from : 'Analytics', receivedAt: Date.now(), items };

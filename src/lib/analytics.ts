@@ -27,6 +27,7 @@ export type VideoStat = {
   stayedPct?: number;       // Shorts: "Stayed to watch (%)" — the hook, viewed vs swiped away
   topics: string[];         // auto-tagged from the title; editable on the Analytics page
   topicsEdited?: boolean;
+  formatEdited?: boolean;   // set by hand on the Analytics page; kept on every import
 };
 export type AnalyticsData = { videos: VideoStat[]; updatedAt: number; source: 'csv' | 'api'; from?: string };
 
@@ -95,16 +96,32 @@ export function videosFromCsv(text: string): VideoStat[] {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
-/** New numbers replace old ones per video; hand-edited topics are kept. */
-export function mergeVideos(old: VideoStat[], incoming: VideoStat[]): VideoStat[] {
+/**
+ * Merge new rows over stored ones. Only fields present in the new row replace stored values (a CSV with fewer metric
+ * columns keeps the rest); hand-edited topics and format are always kept.
+ * `only`: restrict which fields the new rows may set (e.g. a CSV while YouTube is connected adds only impressions/CTR,
+ * so a 365-day export can't mix into the API's lifetime numbers). `replace`: the new rows are the whole snapshot —
+ * videos missing from it are dropped, so two exports of different date ranges never mix.
+ */
+export function mergeVideos(old: VideoStat[], incoming: VideoStat[], opts: { only?: (keyof VideoStat)[]; replace?: boolean } = {}): VideoStat[] {
   const map = new Map(old.map((v) => [v.id, v]));
+  const next = new Map(opts.replace ? [] : map);
   for (const v of incoming) {
     const prev = map.get(v.id);
-    const known = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as VideoStat; // e.g. the API has no CTR: keep the CSV's
-    map.set(v.id, prev?.topicsEdited ? { ...prev, ...known, topics: prev.topics, topicsEdited: true } : { ...prev, ...known });
+    if (opts.only && !prev) continue;
+    let known = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Partial<VideoStat>;
+    if (opts.only) known = Object.fromEntries(Object.entries(known).filter(([k]) => opts.only!.includes(k as keyof VideoStat)));
+    const m = { ...prev, ...known } as VideoStat;
+    if (prev?.topicsEdited) { m.topics = prev.topics; m.topicsEdited = true; }
+    if (prev?.formatEdited) { m.format = prev.format; m.formatEdited = true; }
+    next.set(v.id, m);
   }
-  return [...map.values()];
+  if (opts.only) for (const [id, v] of map) if (!next.has(id)) next.set(id, v);
+  return [...next.values()];
 }
+
+/** Fields only the Studio CSV has (the API doesn't expose them). */
+export const CSV_ONLY: (keyof VideoStat)[] = ['impressions', 'ctr', 'stayedPct'];
 
 /* ---------------------------------------------------------------- Topics */
 

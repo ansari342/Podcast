@@ -70,6 +70,10 @@ export default function Analytics() {
     const res = await fetch('/api/analytics', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topics: { [v.id]: topics } }) });
     if (res.ok) setR(await res.json());
   };
+  const setFormat = async (v: VideoStat, format: string) => {
+    const res = await fetch('/api/analytics', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ format: { [v.id]: format } }) });
+    if (res.ok) setR(await res.json());
+  };
   const clear = async () => { setConfirmClear(false); await fetch('/api/analytics', { method: 'DELETE' }); await load(); };
 
   const ins = r?.insights; const toggle = (s: string) => { const n = new Set(picked); if (n.has(s)) n.delete(s); else n.add(s); setPicked(n); };
@@ -113,10 +117,10 @@ export default function Analytics() {
           </div>
           <ol className="muted" style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.6 }}>
             <li>YouTube Studio → <strong>Analytics</strong> → <strong>Advanced mode</strong> (top right).</li>
-            <li>Pick a range (e.g. <em>Lifetime</em> or <em>Last 365 days</em>), keep the <strong>Content</strong> tab, and add metrics if you like: Impressions, Impressions click-through rate, Average percentage viewed, Subscribers, Stayed to watch.</li>
+            <li>Pick the <em>Lifetime</em> range, keep the <strong>Content</strong> tab, and add metrics if you like: Impressions, Impressions click-through rate, Average percentage viewed, Subscribers, Stayed to watch.</li>
             <li><strong>Export current view</strong> → <strong>Comma-separated values (.csv)</strong>, then drop the .zip here (or just “Table data.csv”).</li>
           </ol>
-          <span className="muted" style={{ fontSize: 12 }}>New uploads update each video’s numbers; topics you edit by hand are kept.</span>
+          <span className="muted" style={{ fontSize: 12 }}>Use the <strong>Lifetime</strong> range. Without YouTube connected, each upload replaces the last one; when connected, it only adds impressions and click-through rate. Topics and formats you fix by hand are kept.</span>
           {r?.storage === false && <span style={{ color: 'var(--warn)', fontSize: 13 }}>Storage isn’t set up, so uploads can’t be saved.</span>}
           {msg && <span style={{ fontSize: 13, color: msg.startsWith('Imported') ? 'var(--good)' : 'var(--warn)' }}>{msg}</span>}
         </section>
@@ -170,7 +174,7 @@ export default function Analytics() {
             <span className="muted" style={{ fontSize: 12 }}>Ranked against the typical video of the same format. Topics are guessed from the title; click to fix them (comma-separated) and the insights update.</span>
             {ins.top.map((v) => (
               <div key={v.id} style={{ display: 'flex', gap: 12, alignItems: 'center', borderTop: '1px solid var(--line)', paddingTop: 8, flexWrap: 'wrap' }}>
-                <span className="pill">{v.format === 'short' ? 'SHORT' : v.format === 'live' ? 'LIVE' : 'LONG'}</span>
+                <button className="pill" title="Wrong format? Click to switch Short / Long / Live" style={{ border: 0, cursor: 'pointer' }} onClick={() => setFormat(v, v.format === 'short' ? 'long' : v.format === 'long' ? 'live' : 'short')}>{v.format === 'short' ? 'SHORT' : v.format === 'live' ? 'LIVE' : 'LONG'}</button>
                 <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                   <div>{/^[\w-]{11}$/.test(v.id) ? <a href={`https://youtu.be/${v.id}`} target="_blank" rel="noreferrer" style={{ color: 'var(--text)' }}>{v.title}</a> : v.title}</div>
                   <TopicField value={v.topics.join(', ')} onSave={(t) => editTopics(v, t)} />

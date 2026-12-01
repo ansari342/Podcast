@@ -23,9 +23,12 @@ async function open(s: string) { const [iv, ct] = s.split('.').map((x) => new Ui
 
 export type YtLink = { channelId: string; channelTitle: string; connectedBy: string; connectedAt: number; syncedAt?: number; lastError?: string; refresh: string };
 
+/** True only for a confirmed missing object. */
+export const isMissing = (e: unknown) => { const x = e as { name?: string; $metadata?: { httpStatusCode?: number } }; return x?.name === 'NoSuchKey' || x?.$metadata?.httpStatusCode === 404; };
 async function getJson<T>(k: string): Promise<T | null> {
   const c = s3(); if (!c) return null;
-  try { const r = await c.client.send(new GetObjectCommand({ Bucket: c.bucket, Key: k })); return JSON.parse(await r.Body!.transformToString()); } catch { return null; }
+  try { const r = await c.client.send(new GetObjectCommand({ Bucket: c.bucket, Key: k })); return JSON.parse(await r.Body!.transformToString()); }
+  catch (e) { if (isMissing(e)) return null; throw e; } // a failed read must never look like "empty" and get overwritten
 }
 async function putJson(k: string, v: unknown) { const c = s3()!; await c.client.send(new PutObjectCommand({ Bucket: c.bucket, Key: k, Body: JSON.stringify(v), ContentType: 'application/json' })); }
 export const loadLink = () => getJson<YtLink>(TOKEN_KEY);
@@ -107,7 +110,7 @@ async function doSync(): Promise<AnalyticsData> {
         subs: (n(r.subscribersGained) ?? 0) - (n(r.subscribersLost) ?? 0), likes: n(r.likes), comments: n(r.comments), shares: n(r.shares), topics: tagTopics(title) };
     });
     const cur = (await loadData()) ?? { videos: [], updatedAt: 0, source: 'api' as const };
-    const data: AnalyticsData = { videos: mergeVideos(cur.videos, videos), updatedAt: Date.now(), source: 'api', from: `YouTube · ${link.channelTitle}` };
+    const data: AnalyticsData = { videos: mergeVideos(cur.videos, videos, { replace: true }) /* lifetime snapshot; CSV-only fields carry over */, updatedAt: Date.now(), source: 'api', from: `YouTube · ${link.channelTitle}` };
     await saveData(data);
     await putJson(TOKEN_KEY, { ...link, syncedAt: Date.now(), lastError: undefined });
     return data;
