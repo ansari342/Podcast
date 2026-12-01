@@ -98,16 +98,17 @@ export default function Analytics() {
   const [section, setSection] = useState<'overview' | 'videos' | 'trending' | 'data'>('overview');
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'publishedAt', dir: -1 });
   const sum = (k: keyof VideoStat) => { const xs = pool.map((v) => v[k]).filter((x): x is number => typeof x === 'number'); return xs.length ? xs.reduce((a, x) => a + x, 0) : undefined; };
-  const avg = (k: keyof VideoStat) => { const xs = pool.map((v) => v[k]).filter((x): x is number => typeof x === 'number'); return xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : undefined; };
+  // Averages over views (a video with more views counts more), like YouTube's own channel totals.
+  const wavg = (k: keyof VideoStat) => { const xs = pool.filter((v) => typeof v[k] === 'number' && v.views > 0); const n = xs.reduce((a, v) => a + v.views, 0); return n ? xs.reduce((a, v) => a + (v[k] as number) * v.views, 0) / n : undefined; };
   const isShort = tab === 'short';
   const tiles: { label: string; value: string; sub: string }[] = view ? [
     { label: 'Views', value: fmtNum(sum('views') ?? 0), sub: `typical ${isShort ? 'Short' : 'VOD'}: ${fmtNum(median(pool.map((v) => v.views)))}` },
-    { label: 'Watch time', value: hrs(sum('watchHours')), sub: avg('avgViewSec') != null ? `avg ${mmss(avg('avgViewSec')!)} per view` : 'needs YouTube or an export' },
+    { label: 'Watch time', value: hrs(sum('watchHours')), sub: wavg('avgViewSec') != null ? `avg ${mmss(wavg('avgViewSec')!)} per view` : 'needs YouTube or an export' },
     isShort
-      ? { label: 'Stayed to watch', value: pctS(avg('stayedPct')), sub: 'didn’t swipe away (from Studio export)' }
-      : { label: 'Avg % watched', value: pctS(avg('avgPctViewed')), sub: 'of each episode, on average' },
+      ? { label: 'Stayed to watch', value: pctS(wavg('stayedPct')), sub: 'didn’t swipe away (from Studio export)' }
+      : { label: 'Avg % watched', value: pctS(wavg('avgPctViewed')), sub: 'of each episode, on average' },
     isShort
-      ? { label: 'Avg % viewed', value: pctS(avg('avgPctViewed')), sub: 'over 100% means people loop it' }
+      ? { label: 'Avg % viewed', value: pctS(wavg('avgPctViewed')), sub: 'over 100% means people loop it' }
       : { label: 'Subscribers', value: sum('subs') != null ? `+${fmtNum(sum('subs')!)}` : '—', sub: 'gained from these videos' },
   ] : [];
   const rows = [...scored].sort((a, b) => { const x = a[sort.key] as number | undefined, y = b[sort.key] as number | undefined; return ((x ?? -Infinity) > (y ?? -Infinity) ? 1 : (x ?? -Infinity) < (y ?? -Infinity) ? -1 : 0) * sort.dir; });
