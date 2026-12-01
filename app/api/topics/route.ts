@@ -5,7 +5,7 @@ export const revalidate = 1800; // refresh every 30 minutes (C2)
 
 /**
  * Topics (C1–C3): today's headlines from Google News (top, entertainment, sports, tech) plus evergreen debates.
- * TODO(C4): rank by what performs on the channel once YouTube Analytics is connected.
+ * C4: the studio ranks these by channel performance with topicFit() from src/lib/analytics.ts (data from /analytics).
  */
 const FEEDS: [string, string][] = [
   ['Top', 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en'],

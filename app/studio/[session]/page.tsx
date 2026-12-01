@@ -10,6 +10,7 @@ import { useStore } from '@/lib/sync';
 import { GAMES, isPlayable, type GameId } from '@/lib/games';
 import { GameBoard, Scoreboard, caption, hiddenForMe, mutedForMe, startGame, type GameRef } from '@/components/GameBoard';
 import { SAMPLE_PLAN, nextAfter, type PlanItem } from '@/lib/plan';
+import { topicFit } from '@/lib/analytics';
 import { SOUNDS, playSound, preloadSounds, onSfx, sfxContext, type CustomSound } from '@/lib/sfx';
 import { LocalRecorder, TrackRecorder } from '@/lib/recorder/LocalRecorder';
 import { ActiveRecorder } from '@/lib/recorder/ActiveRecorder';
@@ -509,7 +510,7 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
                 })}
               </div></>)}
 
-            {tab === 'topics' && <Topics store={store} me={me} onAdd={(t) => setPlan([...plan, { id: `t${Date.now()}`, title: t, done: false }])} onShow={(t) => { store.set('debate', t); logEvent('debate', t); setTab(null); }} />}
+            {tab === 'topics' && <Topics session={session} store={store} me={me} onAdd={(t) => setPlan([...plan, { id: `t${Date.now()}`, title: t, done: false }])} onShow={(t) => { store.set('debate', t); logEvent('debate', t); setTab(null); }} />}
 
             {tab === 'setup' && (<>
               <h3 className="section-title">People</h3>
@@ -673,18 +674,23 @@ function ScreenView({ track, register }: { track: MediaStreamTrack; register: (e
 }
 
 /** Topics (C1–C3): today's headlines and evergreen debates. Upvote, add to the plan, or put one on screen. */
-function Topics({ store, me, onAdd, onShow }: { store: import('@/lib/sync').SharedStore; me: string; onAdd: (t: string) => void; onShow: (t: string) => void }) {
+function Topics({ session, store, me, onAdd, onShow }: { session: string; store: import('@/lib/sync').SharedStore; me: string; onAdd: (t: string) => void; onShow: (t: string) => void }) {
   const [data, setData] = useState<{ news: { section: string; title: string; source: string; link: string }[]; debates: string[] } | null>(null);
   const [filter, setFilter] = useState('All');
   const [added, setAdded] = useState<Set<string>>(new Set());
+  const [lift, setLift] = useState<Record<string, number>>({}); // C4: topic → views vs typical, from /analytics
   useEffect(() => { fetch('/api/topics').then((r) => r.json()).then(setData).catch(() => setData({ news: [], debates: [] })); }, []);
+  useEffect(() => { fetch(`/api/analytics?session=${session}`).then((r) => r.json()).then((j) => setLift(j.insights?.topicLift ?? {})).catch(() => {}); }, [session]);
+  const fit = (t: string) => topicFit(t, lift);
+  const works = (t: string) => (fit(t)?.lift ?? 0) >= 1.15;
   const key = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 40);
   const votes = (t: string) => Object.keys(store.under(`up.${key(t)}.`)).length;
   const mine = (t: string) => !!store.get(`up.${key(t)}.${me}`);
   if (!data) return <span className="muted">Loading…</span>;
   const items = [...data.debates.map((t) => ({ t, tag: 'Debate', sub: '', link: '' })), ...data.news.map((n) => ({ t: n.title, tag: n.section, sub: n.source, link: n.link }))]
-    .filter((x) => filter === 'All' || x.tag === filter).sort((a, b) => votes(b.t) - votes(a.t));
-  const tags = ['All', 'Debate', ...new Set(data.news.map((n) => n.section))];
+    .filter((x) => filter === 'All' || x.tag === filter || (filter === 'Works for us' && works(x.t)))
+    .sort((a, b) => votes(b.t) - votes(a.t) || (fit(b.t)?.lift ?? 1) - (fit(a.t)?.lift ?? 1));
+  const tags = ['All', ...(Object.keys(lift).length ? ['Works for us'] : []), 'Debate', ...new Set(data.news.map((n) => n.section))];
   return (<>
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{tags.map((t) => <button key={t} className="btn" style={{ minHeight: 32, background: filter === t ? 'var(--accent)' : undefined, color: filter === t ? 'var(--bg)' : undefined }} onClick={() => setFilter(t)}>{t}</button>)}</div>
     {!data.news.length && filter === 'All' && <span className="muted" style={{ fontSize: 13 }}>Headlines couldn’t load right now — showing debates.</span>}
@@ -694,6 +700,7 @@ function Topics({ store, me, onAdd, onShow }: { store: import('@/lib/sync').Shar
           onClick={() => store.set(`up.${key(x.t)}.${me}`, mine(x.t) ? null : 1)}>▲<span style={{ fontSize: 12 }}>{votes(x.t)}</span></button>
         <div style={{ flex: 1 }}>
           <span className="muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.5 }}>{x.tag.toUpperCase()}</span>
+          {works(x.t) && <span className="pill" title={`${fit(x.t)!.topic} videos get ${fit(x.t)!.lift.toFixed(1)}× typical views on the channel`} style={{ marginLeft: 6, color: 'var(--good)' }}>WORKS FOR US · {fit(x.t)!.lift.toFixed(1)}×</span>}
           <div>{x.link ? <a href={x.link} target="_blank" rel="noreferrer" style={{ color: 'var(--text)', textDecoration: 'none' }}>{x.t}</a> : x.t}</div>
           {x.sub && <div className="muted" style={{ fontSize: 12 }}>{x.sub}</div>}
         </div>

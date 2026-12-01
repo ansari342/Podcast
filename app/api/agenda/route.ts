@@ -24,8 +24,27 @@ function toItems(text: string): string[] {
     .slice(0, 25);
 }
 
+/**
+ * The Analytics page adds its suggestions to this week's agenda (signed in, JSON { add: string[] }): appended to an agenda
+ * from the last 7 days, or a new one. The studio then offers it like any other agenda ("Use it", auto-applied when fresh).
+ */
+async function addFromAnalytics(req: Request) {
+  const c = s3(); if (!c) return NextResponse.json({ error: 'Storage not configured' }, { status: 501 });
+  const b = await req.json().catch(() => ({})) as { add?: unknown };
+  const add = Array.isArray(b.add) ? b.add.map((x) => String(x).trim().slice(0, 140)).filter(Boolean).slice(0, 15) : [];
+  if (!add.length) return NextResponse.json({ error: 'Nothing to add' }, { status: 400 });
+  let cur: { subject: string; from: string; receivedAt: number; items: string[] } | null = null;
+  try { const r = await c.client.send(new GetObjectCommand({ Bucket: c.bucket, Key: KEY })); cur = JSON.parse(await r.Body!.transformToString()); } catch { /* none yet */ }
+  const fresh = cur && Date.now() - cur.receivedAt < 7 * 864e5;
+  const items = fresh ? [...cur!.items, ...add.filter((a) => !cur!.items.includes(a))].slice(0, 25) : add;
+  const agenda = { subject: fresh ? cur!.subject : 'This week (from Analytics)', from: fresh ? cur!.from : 'Analytics', receivedAt: Date.now(), items };
+  await c.client.send(new PutObjectCommand({ Bucket: c.bucket, Key: KEY, Body: JSON.stringify(agenda), ContentType: 'application/json' }));
+  return NextResponse.json({ ok: true, agenda });
+}
+
 export async function POST(req: Request) {
   const token = process.env.AGENDA_TOKEN;
+  if (!new URL(req.url).searchParams.has('token') && !req.headers.get('authorization') && (req.headers.get('content-type') ?? '').includes('json') && (await whoami(req))) return addFromAnalytics(req);
   const u = new URL(req.url);
   const basic = (req.headers.get('authorization') ?? '').replace(/^Basic\s+/i, '');
   const basicPass = basic ? atob(basic).split(':').slice(1).join(':') : '';
