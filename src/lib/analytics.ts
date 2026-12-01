@@ -140,7 +140,7 @@ export const TOPICS: [string, RegExp][] = [
   ['School & life', /\b(school|college|university|teacher|exam|class|childhood|parents?|mom|dad|family(?! feud)|kids?|growing up)\b/i],
   ['Desi & culture', /\b(pakistan(i)?|karachi|lahore|islamabad|desi|india(n)?|bollywood|urdu|hindi|eid|ramadan|chai|biryani|aunt(y|ies)|rishta|dramas?)\b/i],
   ['News', /\b(news|president|election|trump|biden|congress|government|law|court|war|police|tariffs?|economy|viral|trend(ing)?|controversy|scandal|drama)\b/i],
-  ['Debate & hot takes', /\b(debate|hot take|unpopular opinion|overrated|underrated|vs\.?|versus|would you rather|who wins|better|worst|best|ranking|ranked|rank|s tier|tier|argue|controversial|op)\b/i],
+  ['Debate & hot takes', /\b(debates?|hot take|unpopular opinion|overrated|underrated|vs\.?|versus|would you rather|who wins|better|worst|best|ranking|ranked|rank|s tier|tier|argue|controversial|op)\b/i],
   ['Story time', /\b(story ?time|storytime|craziest|embarrassing|confess|confession|that time|worst day|caught)\b/i],
 ];
 export function tagTopics(title: string): string[] {
