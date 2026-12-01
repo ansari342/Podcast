@@ -1,6 +1,6 @@
 import { GetObjectCommand, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { s3 } from '@/lib/server/s3';
-import { mergeVideos, tagTopics, type AnalyticsData, type Format, type VideoStat } from '@/lib/analytics';
+import { mergeVideos, normTitle, tagTopics, type Moment, type AnalyticsData, type Format, type VideoStat } from '@/lib/analytics';
 
 /**
  * YouTube Analytics API (C4). One Google sign-in for the channel; we keep only the refresh token, encrypted with AUTH_SECRET,
@@ -109,6 +109,14 @@ async function doSync(): Promise<AnalyticsData> {
         watchHours: (n(r.estimatedMinutesWatched) ?? 0) / 60, avgViewSec: n(r.averageViewDuration), avgPctViewed: n(r.averageViewPercentage),
         subs: (n(r.subscribersGained) ?? 0) - (n(r.subscribersLost) ?? 0), likes: n(r.likes), comments: n(r.comments), shares: n(r.shares), topics: tagTopics(title) };
     });
+    // 3. Retention curves for the 30 newest uploads → moments to link to (spikes, strong stretches, drop-offs).
+    const newest = [...videos].sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).slice(0, 30);
+    await Promise.all(newest.map(async (v) => {
+      try {
+        const r = await api<{ rows?: number[][] }>(`https://youtubeanalytics.googleapis.com/v2/reports?ids=channel==MINE&startDate=2005-01-01&endDate=${end}&dimensions=elapsedVideoTimeRatio&metrics=audienceWatchRatio,relativeRetentionPerformance&filters=video==${v.id}`, at);
+        if (r.rows?.length && v.durationSec) v.moments = momentsFrom(r.rows.map(([x, w, rel]) => ({ x: Number(x), w: Number(w), rel: Number(rel) })), v.durationSec);
+      } catch { /* too few views for a curve */ }
+    }));
     const cur = (await loadData()) ?? { videos: [], updatedAt: 0, source: 'api' as const };
     const data: AnalyticsData = { videos: mergeVideos(cur.videos, videos, { replace: true }) /* lifetime snapshot; CSV-only fields carry over */, updatedAt: Date.now(), source: 'api', from: `YouTube · ${link.channelTitle}` };
     await saveData(data);
@@ -118,4 +126,71 @@ async function doSync(): Promise<AnalyticsData> {
     await putJson(TOKEN_KEY, { ...link, lastError: (e as Error).message.slice(0, 300) });
     throw e;
   }
+}
+
+/**
+ * Retention curve (100 points: share of the video elapsed → share of viewers still watching, and performance vs similar
+ * videos 0–1) → up to 4 moments: the biggest rewatch spike, the strongest and weakest stretch vs similar videos,
+ * and the steepest drop-off after the intro.
+ */
+export function momentsFrom(pts: { x: number; w: number; rel: number }[], dur: number): Moment[] {
+  if (pts.length < 10) return [];
+  const at = (x: number) => Math.round(x * dur);
+  const out: Moment[] = [];
+  let spike = { d: 0, x: 0 }, drop = { d: 0, x: 0 };
+  for (let i = 1; i < pts.length; i++) {
+    const d = pts[i].w - pts[i - 1].w;
+    if (d > spike.d) spike = { d, x: pts[i].x };
+    if (pts[i].x > 0.05 && d < drop.d) drop = { d, x: pts[i - 1].x };
+  }
+  if (spike.d > 0.02) out.push({ t: at(spike.x), kind: 'spike', label: 'People rewatch this' });
+  // 5-point windows of relative performance
+  const win = pts.map((_, i) => ({ x: pts[i].x, r: pts.slice(i, i + 5).reduce((a, p) => a + p.rel, 0) / Math.min(5, pts.length - i) })).slice(2, -5);
+  const best = win.reduce((a, b) => (b.r > a.r ? b : a), win[0]); const worst = win.reduce((a, b) => (b.r < a.r ? b : a), win[0]);
+  if (best && best.r >= 0.6) out.push({ t: at(best.x), kind: 'strong', label: 'Holds viewers better than similar videos' });
+  if (drop.d < -0.03) out.push({ t: at(drop.x), kind: 'drop', label: `${Math.round(-drop.d * 100)}% of viewers leave here` });
+  if (worst && worst.r <= 0.4 && Math.abs(worst.x - drop.x) > 0.05) out.push({ t: at(worst.x), kind: 'weak', label: 'Weaker than similar videos' });
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/** YouTube search across all podcasts, last 7 days, most viewed (needs the connected channel's token). */
+export async function searchPodcasts(format: 'short' | 'long') {
+  const link = await loadLink(); if (!link || !ytConfigured()) return [];
+  const { access_token: at } = await token({ refresh_token: await open(link.refresh), grant_type: 'refresh_token' });
+  const after = new Date(Date.now() - 7 * 864e5).toISOString();
+  const s = await api<{ items: { id: { videoId: string }; snippet: { title: string; channelTitle: string; publishedAt: string } }[] }>(
+    `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&q=podcast&order=viewCount&maxResults=50&relevanceLanguage=en&regionCode=US&publishedAfter=${after}&videoDuration=${format === 'short' ? 'short' : 'long'}`, at);
+  const ids = s.items.map((i) => i.id.videoId);
+  const st = ids.length ? await api<{ items: { id: string; statistics: { viewCount?: string } }[] }>(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${ids.join(',')}`, at) : { items: [] };
+  const views = new Map(st.items.map((v) => [v.id, Number(v.statistics.viewCount ?? 0)]));
+  return s.items.map((i) => ({ id: i.id.videoId, title: i.snippet.title.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"'), channel: i.snippet.channelTitle, publishedAt: Date.parse(i.snippet.publishedAt),
+    views: views.get(i.id.videoId) ?? 0, format, url: format === 'short' ? `https://www.youtube.com/shorts/${i.id.videoId}` : `https://www.youtube.com/watch?v=${i.id.videoId}` }));
+}
+
+/**
+ * Fills in real video ids, publish dates and current views for rows that came from a CSV (which has neither ids nor
+ * dates when exported without them), by matching titles against the channel's public feeds. No sign-in needed.
+ */
+export async function fetchOwnFeeds(channelId: string) {
+  const { parseFeed } = await import('@/lib/trends');
+  return Promise.all((['short', 'long'] as const).map(async (f) => {
+    try { const r = await fetch(`https://www.youtube.com/feeds/videos.xml?playlist_id=${f === 'short' ? 'UUSH' : 'UULF'}${channelId.slice(2)}`, { cache: 'no-store' }); return r.ok ? parseFeed(await r.text(), f) : []; } catch { return []; }
+  }));
+}
+/** Pure: applies already-fetched feeds to a video list. */
+export function applyFeeds(videos: import('@/lib/analytics').VideoStat[], feeds: import('@/lib/trends').FeedVideo[][]) {
+  const byTitle = new Map(feeds.flat().map((f) => [normTitle(f.title), f]));
+  let changed = false;
+  const out = videos.map((v) => {
+    const f = byTitle.get(normTitle(v.title)); if (!f) return v;
+    const next = { ...v };
+    if (!/^[\w-]{11}$/.test(v.id)) { next.id = f.id; changed = true; }
+    if (!v.publishedAt) { next.publishedAt = f.publishedAt; changed = true; }
+    if (f.desc && v.desc !== f.desc) { next.desc = f.desc; changed = true; }
+    if (!v.formatEdited && v.format !== f.format && !(v.format === 'live' && f.format === 'long')) { next.format = f.format; changed = true; }
+    return next;
+  });
+  // New uploads not in the stored data yet (views only, until the next export/sync).
+  for (const f of feeds.flat()) if (!out.some((v) => v.id === f.id || normTitle(v.title) === normTitle(f.title))) { out.push({ id: f.id, title: f.title, publishedAt: f.publishedAt, format: f.format, views: f.views, desc: f.desc, topics: tagTopics(f.title) }); changed = true; }
+  return { videos: out, changed };
 }

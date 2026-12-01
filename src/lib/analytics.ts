@@ -27,9 +27,14 @@ export type VideoStat = {
   stayedPct?: number;       // Shorts: "Stayed to watch (%)" — the hook, viewed vs swiped away
   topics: string[];         // auto-tagged from the title; editable on the Analytics page
   topicsEdited?: boolean;
-  formatEdited?: boolean;   // set by hand on the Analytics page; kept on every import
+  formatEdited?: boolean;
+  moments?: Moment[];        // from the retention curve (YouTube API): link with ?t=<sec>
+  desc?: string;           // first lines of the YouTube description (from the public feed)   // set by hand on the Analytics page; kept on every import
 };
-export type AnalyticsData = { videos: VideoStat[]; updatedAt: number; source: 'csv' | 'api'; from?: string };
+/** A point in a video worth looking at: a rewatch spike / above-average stretch (good) or a drop-off (bad). */
+export type Moment = { t: number; kind: 'spike' | 'strong' | 'drop' | 'weak'; label: string };
+export const videoUrl = (v: { id: string; format: Format }, t?: number) => /^[\w-]{11}$/.test(v.id) ? (v.format === 'short' && !t ? `https://www.youtube.com/shorts/${v.id}` : `https://youtu.be/${v.id}${t ? `?t=${Math.floor(t)}` : ''}`) : undefined;
+export type AnalyticsData = { videos: VideoStat[]; updatedAt: number; source: 'csv' | 'api'; from?: string; feedsAt?: number };
 
 /* ---------------------------------------------------------------- CSV import */
 
@@ -84,7 +89,7 @@ export function videosFromCsv(text: string): VideoStat[] {
     const type = (g('type') ?? '').toLowerCase();
     const format: Format = /short/.test(type) || /#shorts?\b/i.test(title) || (!type && durationSec != null && durationSec <= 180) ? 'short' : /live/.test(type) ? 'live' : 'long';
     out.push({
-      id: id || slug(title), title, publishedAt: date(g('published')), durationSec, format,
+      id: id || `title:${slug(title)}`, title, publishedAt: date(g('published')), durationSec, format,
       views: num(g('views')) ?? 0, watchHours: num(g('watch')), avgViewSec: secs(g('avd')), avgPctViewed: num(g('apv')),
       impressions: num(g('impressions')), ctr: num(g('ctr')), subs: num(g('subs')), likes: num(g('likes')),
       comments: num(g('comments')), shares: num(g('shares')), stayedPct: num(g('stayed')), topics: tagTopics(title),
@@ -94,6 +99,7 @@ export function videosFromCsv(text: string): VideoStat[] {
   return out;
 }
 
+export const normTitle = (s: string) => s.toLowerCase().replace(/#\w+/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
 /**
@@ -127,19 +133,21 @@ export const CSV_ONLY: (keyof VideoStat)[] = ['impressions', 'ctr', 'stayedPct']
 
 /** Topic buckets for titles, headlines and debates. First match wins order only for display; a title can have several. */
 export const TOPICS: [string, RegExp][] = [
-  ['Games', /\b(imposter|tier list|fast money|family feud|5th grader|fifth grader|auction|draft|most likely|red flag|green flag|higher or lower|trivia|thermostat|name 3|guess the (sound|price)|tell me without|blind rank|game|quiz|challenge)\b/i],
+  ['Games', /\b(imposter|lip reading|fast money|family feud|5th grader|fifth grader|auction|draft|most likely|red flag|green flag|higher or lower|trivia|thermostat|name 3|guess the (sound|price)|tell me without|blind rank|game|quiz|challenge)\b/i],
   ['Sports', /\b(nba|nfl|mlb|nhl|fifa|ufc|soccer|football|basketball|baseball|cricket|tennis|golf|f1|formula 1|olympic|super bowl|world cup|playoffs?|lebron|messi|ronaldo|curry|mahomes|athlete|coach|team|league|match|goat|mvp|championship|tournament|overtime|quarterback|striker|transfer|injury|stadium|lakers|celtics|warriors|knicks|cowboys|chiefs|yankees|dodgers|real madrid|barcelona|man (city|united)|arsenal|liverpool)\b/i],
   ['Tech', /\b(ai|chatgpt|openai|claude|gemini|apple|iphone|android|google|tesla|elon|musk|meta|tiktok|app|robot|crypto|bitcoin|tech|gadget|startup|silicon)\b/i],
   ['Gaming', /\b(gta|fortnite|minecraft|call of duty|cod|xbox|playstation|ps5|nintendo|switch|steam|video ?games?|gamer|esports)\b/i],
   ['Movies & TV', /\b(movie|film|netflix|marvel|dc|disney|oscars?|trailer|series|season|episode|actor|actress|hollywood|box office|anime|tv show|hbo)\b/i],
   ['Music', /\b(album|song|rapper|rap|drake|kendrick|taylor swift|beyonc[eé]|concert|tour|grammys?|spotify|music|artist|singer)\b/i],
-  ['Food', /\b(food|eat|ate|restaurant|burger|pizza|chicken|mcdonald'?s|chipotle|recipe|cook|taste test|snack|spicy)\b/i],
+  ['Fast food & restaurants', /\b(restaurants?|burgers?|pizza|fries|fried chicken|mcdonald'?s|chipotle|taco bell|pizza hut|kfc|wendy'?s|subway|domino'?s|costco|trader joe'?s|chick-fil-a|in-n-out|five guys|popeyes|fast food|menu|takeout|delivery)\b/i],
+  ['Food & fruit', /\b(food|eat|ate|recipe|cook|taste test|snack|spicy|fruits?|apples?|banana'?s?|lemons?|limes?|mango(es)?|pineapples?|strawberr(y|ies)|coconuts?|nectarines?|peach(es)?|grapes?|watermelon|dessert|drink|coffee|boba|chicken)\b/i],
   ['Dating & relationships', /\b(dating|date|girlfriend|boyfriend|wife|husband|marriage|married|wedding|relationship|crush|ex|single|love|rizz|situationship)\b/i],
   ['Money & work', /\b(money|rich|salary|job|work|boss|career|million|billion|invest|stocks?|rent|price|cost|expensive|cheap|tax|business|hustle)\b/i],
   ['School & life', /\b(school|college|university|teacher|exam|class|childhood|parents?|mom|dad|family(?! feud)|kids?|growing up)\b/i],
-  ['News', /\b(news|president|election|trump|biden|congress|government|law|court|war|police|viral|trend(ing)?|controversy|scandal|drama)\b/i],
-  ['Debate & hot takes', /\b(debate|hot take|unpopular opinion|overrated|underrated|vs\.?|versus|would you rather|who wins|better|worst|best|ranking|ranked|argue|controversial)\b/i],
-  ['Story time', /\b(story ?time|storytime|craziest|embarrassing|confess|confession|happened|that time|worst day|caught)\b/i],
+  ['Desi & culture', /\b(pakistan(i)?|karachi|lahore|islamabad|desi|india(n)?|bollywood|urdu|hindi|eid|ramadan|chai|biryani|aunt(y|ies)|rishta|dramas?)\b/i],
+  ['News', /\b(news|president|election|trump|biden|congress|government|law|court|war|police|tariffs?|economy|viral|trend(ing)?|controversy|scandal|drama)\b/i],
+  ['Debate & hot takes', /\b(debates?|hot take|unpopular opinion|overrated|underrated|vs\.?|versus|would you rather|who wins|better|worst|best|ranking|ranked|rank|s tier|tier|argue|controversial|op)\b/i],
+  ['Story time', /\b(story ?time|storytime|craziest|embarrassing|confess|confession|that time|our friend|weird(est)?|habits?|exposed?|believes|showers?|worst day|caught)\b/i],
 ];
 export function tagTopics(title: string): string[] {
   const t = TOPICS.filter(([, re]) => re.test(title)).map(([n]) => n);
@@ -180,7 +188,8 @@ export function analyze(videos: VideoStat[]): Insights {
   // Views are compared within a format: a Short and a full episode live on different scales.
   const base: Record<string, number> = {};
   for (const f of ['short', 'long', 'live'] as Format[]) base[f] = median(videos.filter((v) => v.format === f).map((v) => v.views)) || 1;
-  const vs = videos.map((v) => ({ ...v, lift: v.views / base[v.format] }));
+  // Auto tags are recomputed so stored data follows the current TOPICS list; hand-edited tags are kept.
+  const vs = videos.map((v) => ({ ...v, topics: v.topicsEdited ? v.topics : tagTopics(v.title), lift: v.views / base[v.format] }));
   const by = <K extends string>(key: (v: (typeof vs)[number]) => K[] | K | undefined) => {
     const m = new Map<K, typeof vs>();
     for (const v of vs) { const k = key(v); for (const x of k == null ? [] : Array.isArray(k) ? k : [k]) m.set(x, [...(m.get(x) ?? []), v]); }
@@ -210,12 +219,12 @@ export function analyze(videos: VideoStat[]): Insights {
     week.push(`Lead story: a ${best[0].name.toLowerCase()} topic (${fmtLift(best[0].lift)} usual views)`);
     if (best[1]) week.push(`Second block: ${best[1].name.toLowerCase()} (${fmtLift(best[1].lift)} usual views)`);
   }
-  if (worst) ins.push({ tone: 'bad', title: `${worst.name} underperforms`, body: `${worst.videos} videos at ${fmtLift(worst.lift)} typical views. Keep it short or fold it into a stronger segment.` });
+  if (worst && worst.name !== 'Games') ins.push({ tone: 'bad', title: `${worst.name} underperforms`, body: `${worst.videos} videos at ${fmtLift(worst.lift)} typical views. Keep it short or fold it into a stronger segment.` });
 
   // Games as a format
   const games = topics.find((t) => t.name === 'Games');
   if (games && games.videos >= 2) {
-    ins.push({ tone: games.lift >= 1 ? 'good' : 'info', title: games.lift >= 1 ? 'Game segments pull views' : 'Game segments are average', body: `${games.videos} game videos at ${fmtLift(games.lift)} typical views${games.avgPctViewed ? `, ${Math.round(games.avgPctViewed)}% watched on average` : ''}.` });
+    ins.push({ tone: games.lift >= 1 ? 'good' : games.lift < 0.8 ? 'bad' : 'info', title: games.lift >= 1 ? 'Game segments pull views' : games.lift < 0.8 ? 'Game videos lag behind' : 'Game segments are average', body: `${games.videos} game videos at ${fmtLift(games.lift)} typical views${games.avgPctViewed ? `, ${Math.round(games.avgPctViewed)}% watched on average` : ''}.` });
     const gv = vs.filter((v) => v.topics.includes('Games')).sort((a, b) => b.lift - a.lift);
     const bestGame = gv.find((v) => v.format === 'long') ?? gv[0];
     if (games.lift >= 1) week.push(`Game: repeat the format from “${bestGame.title.replace(/#\w+/g, '').trim().slice(0, 60)}”`);

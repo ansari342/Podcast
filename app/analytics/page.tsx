@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { TopNav } from '@/components/TopNav';
-import { fmtLift, fmtNum, topicFit, videosFromCsv, type AnalyticsData, type Group, type Insights, type VideoStat } from '@/lib/analytics';
+import { analyze, fmtLift, fmtNum, videoUrl, videosFromCsv, type AnalyticsData, type Group, type Insights, type Moment, type VideoStat } from '@/lib/analytics';
+import { recommend, type Rec, type Scored } from '@/lib/recommend';
+import type { Trends } from '@/lib/trends';
 import { unzipText } from '@/lib/unzip';
 
 type YT = { configured: boolean; connected: boolean; channelTitle?: string; connectedBy?: string; syncedAt?: number; lastError?: string };
@@ -14,7 +16,6 @@ export default function Analytics() {
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [ideas, setIdeas] = useState<string[]>([]);
   const [sent, setSent] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -33,16 +34,14 @@ export default function Analytics() {
   const load = () => fetch('/api/analytics').then((x) => x.json()).then(setR).catch(() => setR({ data: null, insights: null, error: 'Couldn’t load analytics.' }));
   useEffect(() => { void load(); }, []);
 
-  // This week's suggestions + the current headlines that best fit what works (C4).
-  useEffect(() => {
-    const ins = r?.insights; if (!ins) return;
-    setPicked(new Set(ins.week));
-    fetch('/api/topics').then((x) => x.json()).then((t: { news: { title: string }[]; debates: string[] }) => {
-      const all = [...t.debates, ...t.news.map((n) => n.title)].map((title) => ({ title, fit: topicFit(title, ins.topicLift) }))
-        .filter((x) => x.fit && x.fit.lift >= 1.15).sort((a, b) => b.fit!.lift - a.fit!.lift).slice(0, 5);
-      setIdeas(all.map((x) => `Topic: ${x.title}`.slice(0, 135)));
-    }).catch(() => {});
-  }, [r?.insights]);
+  // Per tab: Shorts or VODs, recent uploads first.
+  const [tab, setTab] = useState<'short' | 'long'>('short');
+  const [period, setPeriod] = useState<90 | 0>(90);
+  const [trends, setTrends] = useState<Record<string, Trends | null>>({});
+  const [headlines, setHeadlines] = useState<string[]>([]);
+  useEffect(() => { fetch('/api/topics').then((x) => x.json()).then((t: { news: { title: string }[] }) => setHeadlines(t.news.map((n) => n.title))).catch(() => {}); }, []);
+  useEffect(() => { if (trends[tab] !== undefined) return; setTrends((t) => ({ ...t, [tab]: null }));
+    fetch(`/api/trends?format=${tab}`).then((x) => x.json()).then((j: Trends) => setTrends((t) => ({ ...t, [tab]: j }))).catch(() => {}); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const upload = async (files: FileList | File[]) => {
     setMsg(''); setSent(''); setBusy(true);
@@ -76,148 +75,233 @@ export default function Analytics() {
   };
   const clear = async () => { setConfirmClear(false); await fetch('/api/analytics', { method: 'DELETE' }); await load(); };
 
-  const ins = r?.insights; const toggle = (s: string) => { const n = new Set(picked); if (n.has(s)) n.delete(s); else n.add(s); setPicked(n); };
+  // ---- derived view for the selected tab and period ----
+  const all = r?.data?.videos ?? [];
+  const inTab = all.filter((v) => (tab === 'short' ? v.format === 'short' : v.format !== 'short'));
+  const now = Date.now();
+  const recent = period ? inTab.filter((v) => v.publishedAt && now - v.publishedAt < period * 864e5) : inTab;
+  const usingAll = period > 0 && recent.length < 4; // too few recent uploads: fall back to everything
+  const pool = usingAll ? inTab : recent;
+  const view = pool.length ? analyze(pool) : null;
+  const scored: Scored[] = (view?.top.length ? (() => { const base = median(pool.map((v) => v.views)) || 1; return pool.map((v) => ({ ...v, lift: v.views / base, ageDays: v.publishedAt ? (now - v.publishedAt) / 864e5 : undefined })); })() : []);
+  const ranked = scored.filter((v) => (v.ageDays ?? 99) >= 2).sort((a, b) => b.lift - a.lift);
+  const working = ranked.filter((v) => v.lift >= 1).slice(0, 3); const notWorking = ranked.filter((v) => v.lift < 1).slice(-3).reverse();
+  const fresh = scored.filter((v) => (v.ageDays ?? 99) < 2);
+  const recs: Rec[] = view ? recommend(scored, tab, trends[tab] ?? null, headlines, all) : [];
+  const recKey = recs.map((x) => x.action).join('|');
+  useEffect(() => { setPicked(new Set(recs.map((x) => x.action))); }, [recKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = (s: string) => { const n = new Set(picked); if (n.has(s)) n.delete(s); else n.add(s); setPicked(n); };
+  const anyMoments = all.some((v) => v.moments?.length);
+  const tr = trends[tab];
+  const label = tab === 'short' ? 'Shorts' : 'VODs';
 
   return (
     <>
       <TopNav current="analytics" />
-      <main style={{ maxWidth: 960, margin: '0 auto', padding: '32px 24px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-          <h1 style={{ fontSize: 32 }}>Analytics</h1>
-          {r?.data && <span className="muted" style={{ fontSize: 13 }}>{r.data.videos.length} videos · updated {new Date(r.data.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>}
-        </div>
+      <main className="an">
+        <header className="an-head">
+          <div>
+            <h1>Analytics</h1>
+            <p className="muted">{r?.data ? `${all.length} uploads · ${r.youtube?.connected ? `synced ${ago(r.youtube.syncedAt)}` : `data from ${ago(r.data.updatedAt)}`}` : ' '}</p>
+          </div>
+          <div className="an-controls">
+            <div className="seg" role="tablist">
+              {(['short', 'long'] as const).map((f) => { const n = all.filter((v) => (f === 'short' ? v.format === 'short' : v.format !== 'short')).length;
+                return <button key={f} role="tab" className="btn" aria-pressed={tab === f} onClick={() => setTab(f)}>{f === 'short' ? 'Shorts' : 'VODs'} <span className="muted">{n}</span></button>; })}
+            </div>
+            <div className="seg">
+              <button className="btn" aria-pressed={period === 90} onClick={() => setPeriod(90)}>Last 90 days</button>
+              <button className="btn" aria-pressed={period === 0} onClick={() => setPeriod(0)}>All time</button>
+            </div>
+          </div>
+        </header>
 
-        <section className="panel" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        {!r && <p className="muted">Loading…</p>}
+        {r?.error && <p className="muted">{r.error}</p>}
+        {r && !r.data?.videos.length && !r.error && <p className="muted">No channel data yet. Connect YouTube or upload a Studio export below.</p>}
+
+        {r?.data && !pool.length && <p className="muted">No {label} yet.</p>}
+
+        {view && (<>
+          <p className="an-basis muted">
+            Based on {usingAll ? `all ${pool.length}` : `your ${pool.length} most recent`} {label}{!usingAll && period ? ` from the last ${period} days` : ''}{usingAll && period ? ` (fewer than 4 in the last ${period} days)` : ''}.
+            {' '}“1.0×” = your typical {tab === 'short' ? 'Short' : 'VOD'} ({fmtNum(median(pool.map((v) => v.views)))} views).
+          </p>
+
+          <section className="an-card">
+            <div className="an-card-head">
+              <h2>Do this next</h2>
+              <button className="btn btn-primary" disabled={!picked.size} onClick={sendToAgenda}>Add {picked.size || ''} to this week’s agenda</button>
+            </div>
+            <ol className="an-recs">
+              {recs.map((x) => (
+                <li key={x.action}>
+                  <input type="checkbox" aria-label="Add to agenda" checked={picked.has(x.action)} onChange={() => toggle(x.action)} />
+                  <div>
+                    <span className={`an-kind k-${x.kind}`}>{KIND[x.kind]}</span>
+                    <strong>{x.action}</strong>
+                    <p className="muted">{x.why}</p>
+                    {x.refs.length > 0 && <p className="an-refs">{x.refs.map((f, i) => f.url ? <a key={i} href={f.url} target="_blank" rel="noreferrer">{f.title} ↗</a> : <span key={i}>{f.title}</span>)}</p>}
+                  </div>
+                </li>))}
+              {!recs.length && <li className="muted">Not enough recent {label} to suggest anything yet.</li>}
+            </ol>
+            {sent && <p style={{ fontSize: 13, margin: 0, color: sent.startsWith('Added') ? 'var(--good)' : 'var(--warn)' }}>{sent}</p>}
+          </section>
+
+          <div className="an-two">
+            <VideoList title="Working" tone="good" list={working} tab={tab} />
+            <VideoList title="Not working" tone="bad" list={notWorking} tab={tab} />
+          </div>
+          {fresh.length > 0 && <p className="muted an-note">Too new to judge: {fresh.map((v) => `“${v.title.replace(/#\w+/g, '').trim()}”`).join(', ')}.</p>}
+          {!anyMoments && <p className="muted an-note">Timestamped moments (where people rewatch or leave) appear once YouTube is connected; they come from each video’s retention curve.</p>}
+
+          <section className="an-card">
+            <div className="an-card-head"><h2>Trending on other podcasts</h2><span className="muted" style={{ fontSize: 12 }}>{tr ? `${tr.videos} ${label} from the last ${tr.windowDays} days, ranked by views per day` : 'Loading…'}</span></div>
+            {tr && (<div className="an-trend">
+              <div>
+                <h3>Games and formats</h3>
+                {tr.games.slice(0, 6).map((g) => <TrendRow key={g.name} name={g.name} sub={`${g.channels} show${g.channels > 1 ? 's' : ''} · ${g.videos} videos`} perDay={g.viewsPerDay} href={g.examples[0]?.url} />)}
+                {!tr.games.length && <p className="muted">No games in recent titles.</p>}
+                <h3>Topics and names</h3>
+                {[...tr.people.slice(0, 3), ...tr.topics.slice(0, 4)].map((g) => <TrendRow key={g.name} name={g.name} sub={`${g.channels} show${g.channels > 1 ? 's' : ''} · ${g.videos} videos`} perDay={g.viewsPerDay} href={g.examples[0]?.url} />)}
+              </div>
+              <div>
+                <h3>Hottest {label} right now</h3>
+                {tr.top.slice(0, 6).map((v) => (
+                  <a key={v.id} className="an-vid" href={v.url} target="_blank" rel="noreferrer">
+                    <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" loading="lazy" />
+                    <span><strong>{v.title}</strong><span className="muted">{v.channel} · {fmtNum(v.perDay)}/day · {ago(v.publishedAt)}</span></span>
+                  </a>))}
+              </div>
+            </div>)}
+            {tr && <p className="muted an-note" style={{ margin: 0 }}>Sources: {tr.sources.join(', ') || 'none reachable right now'}.</p>}
+          </section>
+
+          <section className="an-card">
+            <div className="an-card-head"><h2>Patterns</h2></div>
+            <div className="an-two">
+              <Bars title="Topics" note="Views vs your typical upload" rows={view.topics.filter((t) => t.name !== 'Other')} />
+              <div className="an-facts">
+                {view.insights.filter((x) => !/Shorts bring|No Shorts yet/.test(x.title)).slice(0, 4).map((x) => (
+                  <div key={x.title}><span className={`dot-${x.tone}`} /> <strong>{x.title}</strong><p className="muted">{x.body}</p></div>))}
+              </div>
+            </div>
+          </section>
+        </>)}
+
+        <details className="an-card an-data">
+          <summary><h2>Data and connection</h2><span className="muted">{r?.youtube?.connected ? `YouTube connected (${r.youtube.channelTitle})` : 'YouTube not connected'}</span></summary>
+          <div className="an-row">
             <div style={{ flex: 1, minWidth: 220 }}>
-              <strong>{r?.youtube?.connected ? `YouTube: ${r.youtube.channelTitle}` : 'Connect the channel'}</strong>
-              <div className="muted" style={{ fontSize: 13 }}>{r?.youtube?.connected
-                ? `Connected by ${r.youtube.connectedBy} · ${r.youtube.syncedAt ? `synced ${new Date(r.youtube.syncedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'not synced yet'} · refreshes on its own every 6 hours`
-                : 'Sign in with the Google account that owns the channel. Read-only: views, watch time, retention, subscribers.'}</div>
+              <strong>{r?.youtube?.connected ? `YouTube: ${r.youtube.channelTitle}` : 'Connect YouTube'}</strong>
+              <p className="muted">{r?.youtube?.connected
+                ? `Connected by ${r.youtube.connectedBy} · ${r.youtube.syncedAt ? `synced ${ago(r.youtube.syncedAt)}` : 'not synced yet'} · refreshes every 6 hours`
+                : 'Read-only access to views, watch time and retention curves (needed for timestamped moments).'}</p>
             </div>
             {r?.youtube?.connected
               ? <><button className="btn btn-primary" disabled={yt.busy} onClick={syncNow}>{yt.busy ? 'Syncing…' : 'Sync now'}</button>
                 {confirmUnlink ? <><button className="btn btn-rec" style={{ borderRadius: 8 }} onClick={disconnect}>Disconnect</button><button className="btn" onClick={() => setConfirmUnlink(false)}>Keep</button></>
                   : <button className="btn" style={{ background: 'transparent' }} onClick={() => setConfirmUnlink(true)}>Disconnect</button>}</>
-              : <a className="btn btn-primary" aria-disabled={r?.youtube?.configured === false} href="/api/analytics/youtube/connect">Connect YouTube</a>}
+              : <a className="btn btn-primary" href="/api/analytics/youtube/connect">Connect YouTube</a>}
           </div>
-          {r?.youtube && !r.youtube.configured && !r.youtube.connected && <span style={{ color: 'var(--warn)', fontSize: 13 }}>Google sign-in isn’t set up on the server yet (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel).</span>}
-          {r?.youtube?.lastError && !yt.err && <span style={{ color: 'var(--warn)', fontSize: 13 }}>Last sync failed: {r.youtube.lastError}</span>}
-          {yt.msg && <span style={{ color: 'var(--good)', fontSize: 13 }}>{yt.msg}</span>}
-          {yt.err && <span style={{ color: 'var(--warn)', fontSize: 13 }}>{yt.err}</span>}
-        </section>
+          {r?.youtube && !r.youtube.configured && !r.youtube.connected && <p className="an-warn">Google sign-in isn’t set up on the server yet (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel).</p>}
+          {r?.youtube?.lastError && !yt.err && <p className="an-warn">Last sync failed: {r.youtube.lastError}</p>}
+          {yt.msg && <p style={{ color: 'var(--good)' }}>{yt.msg}</p>}
+          {yt.err && <p className="an-warn">{yt.err}</p>}
 
-        <section className="panel" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
-          onDrop={(e) => { e.preventDefault(); setDrag(false); void upload(e.dataTransfer.files); }}
-          style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10, border: `1px dashed ${drag ? 'var(--accent)' : 'var(--line)'}` }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ flex: 1, minWidth: 220 }}><strong>Studio export (optional)</strong><div className="muted" style={{ fontSize: 13 }}>Adds impressions and click-through rate, which the API doesn’t share. Also works without connecting.</div></div>
+          <div className="an-row" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+            onDrop={(e) => { e.preventDefault(); setDrag(false); void upload(e.dataTransfer.files); }} style={{ outline: drag ? '1px dashed var(--accent)' : undefined }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <strong>Studio export</strong>
+              <p className="muted">YouTube Studio → Analytics → Advanced mode → Lifetime → Export → CSV. Drop the .zip here. Adds impressions, click-through rate and “stayed to watch”.</p>
+            </div>
             <input ref={file} type="file" accept=".csv,.zip,text/csv,application/zip" multiple hidden onChange={(e) => e.target.files && upload(e.target.files)} />
             <button className="btn" disabled={busy || r?.storage === false} onClick={() => file.current?.click()}>{busy ? 'Reading…' : 'Upload export'}</button>
           </div>
-          <ol className="muted" style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.6 }}>
-            <li>YouTube Studio → <strong>Analytics</strong> → <strong>Advanced mode</strong> (top right).</li>
-            <li>Pick the <em>Lifetime</em> range, keep the <strong>Content</strong> tab, and add metrics if you like: Impressions, Impressions click-through rate, Average percentage viewed, Subscribers, Stayed to watch.</li>
-            <li><strong>Export current view</strong> → <strong>Comma-separated values (.csv)</strong>, then drop the .zip here (or just “Table data.csv”).</li>
-          </ol>
-          <span className="muted" style={{ fontSize: 12 }}>Use the <strong>Lifetime</strong> range. Without YouTube connected, each upload replaces the last one; when connected, it only adds impressions and click-through rate. Topics and formats you fix by hand are kept.</span>
-          {r?.storage === false && <span style={{ color: 'var(--warn)', fontSize: 13 }}>Storage isn’t set up, so uploads can’t be saved.</span>}
-          {msg && <span style={{ fontSize: 13, color: msg.startsWith('Imported') ? 'var(--good)' : 'var(--warn)' }}>{msg}</span>}
-        </section>
+          {msg && <p style={{ color: msg.startsWith('Imported') ? 'var(--good)' : 'var(--warn)' }}>{msg}</p>}
 
-        {!r && <p className="muted">Loading…</p>}
-        {r?.error && <p className="muted">{r.error}</p>}
-
-        {ins && (<>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-            <Stat label="Views" value={fmtNum(ins.summary.views)} />
-            <Stat label="Watch time" value={`${fmtNum(ins.summary.watchHours)} h`} />
-            <Stat label="Subscribers" value={`${ins.summary.subs >= 0 ? '+' : ''}${fmtNum(ins.summary.subs)}`} />
-            <Stat label="Videos" value={`${ins.summary.long} long · ${ins.summary.shorts} Shorts`} />
-          </div>
-
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <h2 style={{ fontSize: 22 }}>What’s working</h2>
-            {!ins.insights.length && <p className="muted">Not enough videos yet to see patterns. Upload a longer date range.</p>}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-              {ins.insights.map((x) => (
-                <div key={x.title} className="panel" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 6, borderLeft: `3px solid ${x.tone === 'good' ? 'var(--good)' : x.tone === 'bad' ? 'var(--rec)' : 'var(--line)'}` }}>
-                  <span className="muted" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.5 }}>{x.tone === 'good' ? '▲ WORKING' : x.tone === 'bad' ? '▼ NOT WORKING' : '● GOOD TO KNOW'}</span>
-                  <strong>{x.title}</strong><span className="muted" style={{ fontSize: 14 }}>{x.body}</span>
+          {inTab.length > 0 && (<>
+            <h3>All {label}</h3>
+            <p className="muted" style={{ fontSize: 12 }}>Fix a topic (comma-separated) or tap the format to move a video between Shorts and VODs.</p>
+            <div className="an-table">
+              {[...inTab].sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).map((v) => (
+                <div key={v.id} className="an-tr">
+                  <button className="pill" title="Switch Short / Long / Live" style={{ border: 0, cursor: 'pointer' }} onClick={() => setFormat(v, v.format === 'short' ? 'long' : v.format === 'long' ? 'live' : 'short')}>{v.format === 'short' ? 'SHORT' : v.format === 'live' ? 'LIVE' : 'VOD'}</button>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="an-ellipsis">{videoUrl(v) ? <a href={videoUrl(v)} target="_blank" rel="noreferrer">{v.title}</a> : v.title}</div>
+                    <TopicField value={v.topics.join(', ')} onSave={(t) => editTopics(v, t)} />
+                  </div>
+                  <span className="muted an-num">{v.publishedAt ? new Date(v.publishedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: '2-digit' }) : '—'}</span>
+                  <span className="an-num">{fmtNum(v.views)}</span>
                 </div>))}
             </div>
-          </section>
-
-          <section className="panel" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <h2 style={{ fontSize: 22, flex: 1 }}>For this week’s agenda</h2>
-              <button className="btn btn-primary" disabled={!picked.size} onClick={sendToAgenda}>Add {picked.size || ''} to this week’s agenda</button>
-            </div>
-            {[...ins.week, ...ideas].map((w) => (
-              <label key={w} style={{ display: 'flex', gap: 10, alignItems: 'center', borderTop: '1px solid var(--line)', paddingTop: 8 }}>
-                <input type="checkbox" checked={picked.has(w)} onChange={() => toggle(w)} /><span>{w}</span>
-              </label>))}
-            {!ins.week.length && !ideas.length && <span className="muted">No suggestions yet.</span>}
-            {ideas.length > 0 && <span className="muted" style={{ fontSize: 12 }}>“Topic:” lines are today’s headlines and debates that match your best topics. Tick the ones you want.</span>}
-            {sent && <span style={{ fontSize: 13, color: sent.startsWith('Added') ? 'var(--good)' : 'var(--warn)' }}>{sent}</span>}
-          </section>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 }}>
-            <Bars title="Topics" note="Views vs a typical upload of the same format (1× = typical)" rows={ins.topics} />
-            <Bars title="Shorts vs long form" note="Median views" rows={ins.formats} value={(g) => fmtNum(g.medianViews)} width={(g, max) => g.medianViews / max} />
-            {ins.lengths.length > 1 && <Bars title="Episode length" note="Long form, views vs typical" rows={ins.lengths} />}
-            {ins.days.length > 1 && <Bars title="Publish day" note="Views vs typical" rows={ins.days} />}
-          </div>
-
-          <section className="panel" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <h2 style={{ fontSize: 22 }}>Top videos</h2>
-            <span className="muted" style={{ fontSize: 12 }}>Ranked against the typical video of the same format. Topics are guessed from the title; click to fix them (comma-separated) and the insights update.</span>
-            {ins.top.map((v) => (
-              <div key={v.id} style={{ display: 'flex', gap: 12, alignItems: 'center', borderTop: '1px solid var(--line)', paddingTop: 8, flexWrap: 'wrap' }}>
-                <button className="pill" title="Wrong format? Click to switch Short / Long / Live" style={{ border: 0, cursor: 'pointer' }} onClick={() => setFormat(v, v.format === 'short' ? 'long' : v.format === 'long' ? 'live' : 'short')}>{v.format === 'short' ? 'SHORT' : v.format === 'live' ? 'LIVE' : 'LONG'}</button>
-                <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-                  <div>{/^[\w-]{11}$/.test(v.id) ? <a href={`https://youtu.be/${v.id}`} target="_blank" rel="noreferrer" style={{ color: 'var(--text)' }}>{v.title}</a> : v.title}</div>
-                  <TopicField value={v.topics.join(', ')} onSave={(t) => editTopics(v, t)} />
-                </div>
-                <span className="muted" style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{fmtNum(v.views)} views{v.avgPctViewed != null ? ` · ${Math.round(v.avgPctViewed)}% watched` : ''}{v.ctr != null ? ` · ${v.ctr.toFixed(1)}% CTR` : ''}</span>
-                <strong style={{ minWidth: 48, textAlign: 'right' }}>{fmtLift(v.lift)}</strong>
-              </div>))}
-          </section>
-
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          </>)}
+          <div className="an-row">
             {confirmClear
               ? <><span style={{ fontSize: 13 }}>Remove all imported analytics?</span><button className="btn btn-rec" style={{ borderRadius: 8 }} onClick={clear}>Remove</button><button className="btn" onClick={() => setConfirmClear(false)}>Keep</button></>
               : <button className="btn" style={{ background: 'transparent' }} onClick={() => setConfirmClear(true)}>Clear analytics</button>}
           </div>
-        </>)}
+        </details>
       </main>
     </>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="panel" style={{ padding: 16 }}><div className="muted" style={{ fontSize: 12 }}>{label}</div><div style={{ fontSize: 22, fontFamily: 'var(--font-head)', fontWeight: 600, marginTop: 4 }}>{value}</div></div>;
+const KIND: Record<Rec['kind'], string> = { game: 'Replay', story: 'Segment', topic: 'Topic', trend: 'Trending', craft: 'Edit' };
+const median = (a: number[]) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+function ago(t?: number) {
+  if (!t) return '—'; const d = (Date.now() - t) / 864e5;
+  return d < 1 / 24 ? 'just now' : d < 1 ? `${Math.round(d * 24)} h ago` : d < 30 ? `${Math.round(d)} d ago` : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d > 300 ? 'numeric' : undefined });
+}
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const MOMENT: Record<Moment['kind'], string> = { spike: '▲', strong: '▲', drop: '▼', weak: '▼' };
+
+function VideoList({ title, tone, list, tab }: { title: string; tone: 'good' | 'bad'; list: Scored[]; tab: 'short' | 'long' }) {
+  return (
+    <section className="an-card">
+      <div className="an-card-head"><h2><span className={`dot-${tone}`} /> {title}</h2></div>
+      {list.map((v) => (
+        <div key={v.id} className="an-vrow">
+          <a className="an-vid" href={videoUrl(v)} target="_blank" rel="noreferrer">
+            {/^[\w-]{11}$/.test(v.id) ? <img src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`} alt="" loading="lazy" /> : <span className="an-noimg" />}
+            <span>
+              <strong>{v.title.replace(/#\w+/g, '').trim()}</strong>
+              <span className="muted">{fmtNum(v.views)} views · <b className={tone === 'good' ? 'up' : 'down'}>{fmtLift(v.lift)}</b>
+                {tab === 'short' && v.stayedPct != null ? ` · ${Math.round(v.stayedPct)}% stayed` : ''}{tab === 'long' && v.avgViewSec ? ` · avg ${mmss(v.avgViewSec)} watched` : ''}{v.ageDays != null ? ` · ${Math.round(v.ageDays)} d old` : ''}</span>
+            </span>
+          </a>
+          {v.moments?.length ? <div className="an-moments">{v.moments.map((m) => <a key={m.t + m.kind} className={`an-mom m-${m.kind}`} href={videoUrl(v, m.t || 1)} target="_blank" rel="noreferrer">{MOMENT[m.kind]} {mmss(m.t)} {m.label}</a>)}</div> : null}
+        </div>))}
+      {!list.length && <p className="muted">Not enough uploads yet.</p>}
+    </section>);
 }
 
-/** Horizontal bars, one series: label, bar, value. Each row is also its own data table line (title tooltip has the detail). */
-function Bars({ title, note, rows, value = (g) => fmtLift(g.lift), width }: { title: string; note: string; rows: Group[]; value?: (g: Group) => string; width?: (g: Group, max: number) => number }) {
-  const max = Math.max(...rows.map((g) => (width ? g.medianViews : g.lift)), 1e-9);
-  const w = width ?? ((g: Group, m: number) => g.lift / m);
+function TrendRow({ name, sub, perDay, href }: { name: string; sub: string; perDay: number; href?: string }) {
   return (
-    <section className="panel" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <h3 style={{ fontSize: 17 }}>{title}</h3><span className="muted" style={{ fontSize: 12 }}>{note}</span>
-      {rows.slice(0, 10).map((g) => (
-        <div key={g.name} title={`${g.name}: ${g.videos} videos · median ${fmtNum(g.medianViews)} views${g.avgPctViewed != null ? ` · ${Math.round(g.avgPctViewed)}% watched` : ''}${g.ctr != null ? ` · ${g.ctr.toFixed(1)}% CTR` : ''}`}
-          style={{ display: 'grid', gridTemplateColumns: 'minmax(90px, 38%) 1fr auto', gap: 10, alignItems: 'center', fontSize: 13 }}>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g.name} <span className="muted">· {g.videos}</span></span>
-          <div style={{ height: 10, background: 'var(--panel-2)', borderRadius: 4 }}><div style={{ height: 10, width: `${Math.max(2, w(g, max) * 100)}%`, background: 'var(--accent)', borderRadius: '0 4px 4px 0' }} /></div>
-          <span style={{ fontVariantNumeric: 'tabular-nums', minWidth: 40, textAlign: 'right' }}>{value(g)}</span>
+    <a className="an-trow" href={href} target="_blank" rel="noreferrer">
+      <span><strong>{name}</strong><span className="muted"> · {sub}</span></span>
+      <span className="an-num">{fmtNum(perDay)}/day</span>
+    </a>);
+}
+
+/** Horizontal bars, one series: label, bar, value (hover for detail). */
+function Bars({ title, note, rows }: { title: string; note: string; rows: Group[] }) {
+  const max = Math.max(...rows.map((g) => g.lift), 1e-9);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <h3>{title}</h3><span className="muted" style={{ fontSize: 12 }}>{note}</span>
+      {rows.slice(0, 8).map((g) => (
+        <div key={g.name} title={`${g.name}: ${g.videos} videos · median ${fmtNum(g.medianViews)} views`} className="an-bar">
+          <span className="an-ellipsis">{g.name} <span className="muted">· {g.videos}</span></span>
+          <div><div style={{ width: `${Math.max(2, (g.lift / max) * 100)}%`, background: g.lift >= 1 ? 'var(--accent)' : 'var(--muted)' }} /></div>
+          <span className="an-num">{fmtLift(g.lift)}</span>
         </div>))}
-    </section>);
+      {!rows.length && <p className="muted">No topics yet.</p>}
+    </div>);
 }
 
 function TopicField({ value, onSave }: { value: string; onSave: (v: string) => void }) {
   const [v, setV] = useState(value); useEffect(() => setV(value), [value]);
-  return <input aria-label="Topics" value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && onSave(v)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-    style={{ background: 'transparent', border: 0, color: 'var(--muted)', fontSize: 12, padding: 0, width: '100%' }} />;
+  return <input aria-label="Topics" className="an-topics" value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && onSave(v)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />;
 }
