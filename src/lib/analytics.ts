@@ -139,7 +139,7 @@ export const TOPICS: [string, RegExp][] = [
   ['Money & work', /\b(money|rich|salary|job|work|boss|career|million|billion|invest|stocks?|rent|price|cost|expensive|cheap|tax|business|hustle)\b/i],
   ['School & life', /\b(school|college|university|teacher|exam|class|childhood|parents?|mom|dad|family(?! feud)|kids?|growing up)\b/i],
   ['Desi & culture', /\b(pakistan(i)?|karachi|lahore|islamabad|desi|india(n)?|bollywood|urdu|hindi|eid|ramadan|chai|biryani|aunt(y|ies)|rishta|dramas?)\b/i],
-  ['News', /\b(news|president|election|trump|biden|congress|government|law|court|war|police|viral|trend(ing)?|controversy|scandal|drama)\b/i],
+  ['News', /\b(news|president|election|trump|biden|congress|government|law|court|war|police|tariffs?|economy|viral|trend(ing)?|controversy|scandal|drama)\b/i],
   ['Debate & hot takes', /\b(debate|hot take|unpopular opinion|overrated|underrated|vs\.?|versus|would you rather|who wins|better|worst|best|ranking|ranked|rank|s tier|tier|argue|controversial|op)\b/i],
   ['Story time', /\b(story ?time|storytime|craziest|embarrassing|confess|confession|that time|worst day|caught)\b/i],
 ];
@@ -182,7 +182,8 @@ export function analyze(videos: VideoStat[]): Insights {
   // Views are compared within a format: a Short and a full episode live on different scales.
   const base: Record<string, number> = {};
   for (const f of ['short', 'long', 'live'] as Format[]) base[f] = median(videos.filter((v) => v.format === f).map((v) => v.views)) || 1;
-  const vs = videos.map((v) => ({ ...v, lift: v.views / base[v.format] }));
+  // Auto tags are recomputed so stored data follows the current TOPICS list; hand-edited tags are kept.
+  const vs = videos.map((v) => ({ ...v, topics: v.topicsEdited ? v.topics : tagTopics(v.title), lift: v.views / base[v.format] }));
   const by = <K extends string>(key: (v: (typeof vs)[number]) => K[] | K | undefined) => {
     const m = new Map<K, typeof vs>();
     for (const v of vs) { const k = key(v); for (const x of k == null ? [] : Array.isArray(k) ? k : [k]) m.set(x, [...(m.get(x) ?? []), v]); }
