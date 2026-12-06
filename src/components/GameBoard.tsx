@@ -787,11 +787,16 @@ function f15State(s: SharedStore, P: string, m: M, who: string[]) {
     return spent(id) + ii + 1 + rest <= BUDGET15;
   };
   const anyPick = (id: string) => g.cats.some((c, ci) => c.items.some((_, ii) => canPick(id, ci, ii)));
-  const t = s.get<number>(P + 't') ?? 0;
+  // One category at a time: everyone picks from it before the next one is shown. Who goes first rotates per category.
   const open = players.filter((id) => !full(id));
-  const turn = open.length ? players.filter((id) => !full(id))[t % open.length] : null;
   const done = players.length > 0 && !open.length;
-  return { mod, players, g, takenBy, build, spent, full, canPick, anyPick, t, turn, done };
+  const cat = done ? g.cats.length : g.cats.findIndex((_, ci) => players.some((id) => build(id)[ci] === null));
+  const t = s.get<number>(P + `skip.${cat}`) ?? 0;
+  const rot = players.length ? [...players.slice(cat % players.length), ...players.slice(0, cat % players.length)] : [];
+  const waiting = rot.filter((id) => build(id)[cat] === null);
+  const turn = !done && waiting.length ? waiting[t % waiting.length] : null;
+  const anyInCat = (id: string) => g.cats[cat]?.items.some((_, ii) => canPick(id, cat, ii)) ?? false;
+  return { mod, players, g, takenBy, build, spent, full, canPick, anyPick, anyInCat, cat, t, turn, done };
 }
 
 function Fifteen({ store, P, m, me, people, name, setM, again }: {
@@ -805,33 +810,39 @@ function Fifteen({ store, P, m, me, people, name, setM, again }: {
   const you = (id: string) => (id === me ? 'You' : name(id));
   const nothingPicked = f.players.every((id) => f.build(id).every((ii) => ii === null));
   const myTurn = f.turn === me;
-  // Over budget can only happen if the other player took every cheap option: then any free item is allowed.
-  const stuck = f.turn ? !f.anyPick(f.turn) : false;
+  // Over budget can only happen if the other player took the cheap options: then only the cheapest item left is allowed.
+  const stuck = f.turn ? !f.anyInCat(f.turn) : false;
+  const seeAll = amMod || f.done; // players see one category at a time; the moderator sees the whole table
   const pick = (ci: number, ii: number) => {
-    if (!f.turn || f.takenBy(ci, ii) || f.build(f.turn)[ci] !== null) return;
+    if (!f.turn || ci !== f.cat || f.takenBy(ci, ii) || f.build(f.turn)[ci] !== null) return;
     const c = f.g.cats[ci];
     if (stuck ? cheapest(c, (x) => !!f.takenBy(ci, c.items.indexOf(x))) !== ii + 1 : !f.canPick(f.turn, ci, ii)) return;
-    set({ [`pick.${ci}.${ii}`]: f.turn, t: f.t + 1 });
+    set({ [`pick.${ci}.${ii}`]: f.turn });
   };
   const votes = store.under<string>(P + 'vote.');
   const tally: Record<string, number> = {}; for (const v of Object.values(votes)) tally[v] = (tally[v] ?? 0) + 1;
 
   return (<>
     <Big>${BUDGET15} to {f.g.goal.charAt(0).toLowerCase() + f.g.goal.slice(1)}</Big>
-    <span className="muted">One item from each category · items cost $1–$5 · stay within ${BUDGET15}{f.players.length > 1 ? ' · once it’s picked, it’s gone' : ''}{f.mod ? (amMod ? ' · You’re moderating' : ` · ${name(f.mod)} is moderating`) : ''}</span>
+    <span className="muted">One item from each of {f.g.cats.length} categories, one category at a time · items cost $1–$5 · stay within ${BUDGET15}{f.players.length > 1 ? ' · once it’s picked, it’s gone' : ''}{f.mod ? (amMod ? ' · You’re moderating' : ` · ${name(f.mod)} is moderating`) : ''}</span>
     {runs && nothingPicked && (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
         <span style={{ fontSize: 14 }}>Pick the goal</span>
         <Row>{GOALS15.map((g) => <button key={g.goal} className="btn" aria-pressed={f.g.goal === g.goal} style={{ minHeight: 30, fontSize: 13, background: f.g.goal === g.goal ? 'var(--accent)' : undefined, color: f.g.goal === g.goal ? 'var(--bg)' : undefined }} onClick={() => setM({ g15: g })}>{g.goal}</button>)}</Row>
       </div>)}
-    {!f.done && f.turn && <span style={{ fontWeight: 600 }}>{myTurn ? 'Your pick' : `${name(f.turn)}’s pick`}{amMod ? ' — tap what they say' : ''} · ${BUDGET15 - f.spent(f.turn)} left{stuck ? ' · nothing fits $15 anymore, cheapest items only' : ''}</span>}
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${f.g.cats.length}, minmax(0, 1fr))`, gap: 8, width: '100%' }}>
-      {f.g.cats.map((c, ci) => (
-        <div key={ci} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'var(--accent-text)' }}>{c.name.toUpperCase()}</span>
+    {!f.done && f.players.includes(me) && (
+      <div style={{ display: 'flex', gap: 24, alignItems: 'baseline', justifyContent: 'center' }}>
+        <span style={{ fontFamily: 'var(--font-head)', fontSize: 22, fontWeight: 700 }}>Category {f.cat + 1} of {f.g.cats.length}: {f.g.cats[f.cat].name}</span>
+        <span style={{ fontFamily: 'var(--font-head)', fontSize: 22, fontWeight: 700, color: BUDGET15 - f.spent(me) < 0 ? 'var(--rec)' : 'var(--good)' }}>Your budget: ${BUDGET15 - f.spent(me)}</span>
+      </div>)}
+    {!f.done && f.turn && <span style={{ fontWeight: 600 }}>{myTurn ? 'Your pick' : `${name(f.turn)}’s pick`}{amMod ? ` — ${f.g.cats[f.cat].name}, tap what they say · $${BUDGET15 - f.spent(f.turn)} left` : ''}{stuck ? ' · nothing fits $15 anymore, cheapest item only' : ''}</span>}
+    <div style={{ display: 'grid', gridTemplateColumns: seeAll ? `repeat(${f.g.cats.length}, minmax(0, 1fr))` : 'minmax(0, 360px)', justifyContent: 'center', gap: 8, width: '100%' }}>
+      {f.g.cats.map((c, ci) => (seeAll || ci === f.cat) && (
+        <div key={ci} style={{ display: 'flex', flexDirection: 'column', gap: 6, opacity: amMod && !f.done && ci !== f.cat ? 0.5 : 1 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'var(--accent-text)' }}>{c.name.toUpperCase()}{amMod && !f.done && ci === f.cat ? ' · NOW' : ''}</span>
           {c.items.map((it, ii) => {
             const by = f.takenBy(ci, ii);
-            const can = !f.done && !!f.turn && (myTurn || amMod) && !by && f.build(f.turn)[ci] === null && (stuck ? cheapest(c, (x) => !!f.takenBy(ci, c.items.indexOf(x))) === ii + 1 : f.canPick(f.turn, ci, ii));
+            const can = !f.done && !!f.turn && ci === f.cat && (myTurn || amMod) && !by && f.build(f.turn)[ci] === null && (stuck ? cheapest(c, (x) => !!f.takenBy(ci, c.items.indexOf(x))) === ii + 1 : f.canPick(f.turn, ci, ii));
             return (
               <button key={ii} className="btn" disabled={!can} onClick={() => pick(ci, ii)} title={by ? `Picked by ${name(by)}` : undefined}
                 style={{ minHeight: 44, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 13, textAlign: 'left', padding: '4px 10px',
@@ -845,14 +856,14 @@ function Fifteen({ store, P, m, me, people, name, setM, again }: {
       {f.players.map((id) => { const b = f.build(id); return (
         <div key={id} className="panel" style={{ padding: 10, background: 'var(--panel-2)', textAlign: 'left' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}><strong>{you(id)}</strong><span className="muted" style={{ color: f.spent(id) > BUDGET15 ? 'var(--rec)' : undefined }}>${f.spent(id)} of ${BUDGET15}</span></div>
-          {f.g.cats.map((c, ci) => { const ii = b[ci]; return (
+          {f.g.cats.map((c, ci) => { const ii = b[ci]; if (!seeAll && ci > f.cat) return null; return (
             <div key={ci} style={{ fontSize: 14, display: 'flex', justifyContent: 'space-between', gap: 6, opacity: ii === null ? 0.4 : 1 }}>
               <span><span className="muted">{c.name}:</span> {ii === null ? '—' : c.items[ii]}</span>
               {ii !== null && <span>${ii + 1}{runs && <button className="btn btn-ghost" title="Undo this pick" aria-label="Undo this pick" style={{ minHeight: 20, padding: '0 4px', fontSize: 12 }} onClick={() => set({ [`pick.${ci}.${ii}`]: null })}>×</button>}</span>}
             </div>); })}
         </div>); })}
     </div>
-    {runs && !f.done && f.turn && f.players.length > 1 && <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ t: f.t + 1 })}>Skip turn</button>}
+    {runs && !f.done && f.turn && f.players.length > 1 && <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ [`skip.${f.cat}`]: f.t + 1 })}>Skip turn</button>}
     {f.done && (<>
       {f.players.length > 1 ? (<>
         <span>Who pulled it off?</span>
