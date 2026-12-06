@@ -4,8 +4,9 @@ import type { SharedStore } from '@/lib/sync';
 import type { Person } from '@/hooks/useLiveRoom';
 import { GAMES, rulesFor, type GameId } from '@/lib/games';
 import * as C from '@/lib/gameContent';
-import { autoPoints, matchAnswer, newFastMoneyRound, simulateSurvey, SURVEYS, type Survey } from '@/lib/fastMoney';
+import { autoPoints, matchAnswer, newFastMoneyRound, norm, simulateSurvey, SURVEYS, type Survey } from '@/lib/fastMoney';
 import { isRight, newBoard, type Q5 } from '@/lib/fifthGrader';
+import { BUDGET15, cheapest, GOALS15, type Goal15 } from '@/lib/fifteen';
 
 /**
  * Every game board (G1–G24). State lives in the shared store under `g.<round>.` so all three browsers see the same
@@ -25,7 +26,7 @@ function initMeta(id: GameId, people: Person[]): M {
     case 'imposter-question': { const [q, iq] = C.pick(C.IMPOSTER_QUESTIONS); const imp = someone(); return { phase: 'answer', q, iq, imp, reader: C.pick(who.filter((w) => w !== imp)) ?? imp }; }
     case 'tier-list': { const t = C.pick(C.TIER_LISTS); return { topic: t.topic, items: t.items }; }
     case 'fast-money': { const asker = someone(); return { phase: 'ask', asker, guessers: who.filter((w) => w !== asker), qs: newFastMoneyRound(5), i: 0 }; }
-    case 'blind-ranking': { const t = C.pick(C.BLIND_RANKING); return { topic: t.topic, items: C.shuffle(t.items).slice(0, 5) }; }
+    case 'blind-ranking': { const t = C.pick(C.BLIND_RANKING); return { topic: t.topic, items: C.shuffle(t.items).slice(0, 8) }; }
     case 'auction-draft': { const p = C.pick(C.DRAFT_POOLS); return { phase: 'bid', cat: p.cat, pool: C.shuffle(p.items).slice(0, 5 * who.length + 3) }; }
     case 'snake-draft': return { phase: 'pick', cat: C.pick(C.SNAKE_CATEGORIES), order: C.shuffle(who), rounds: 5 };
     case 'most-likely-to': return { prompt: C.pick(C.MOST_LIKELY) };
@@ -34,6 +35,8 @@ function initMeta(id: GameId, people: Person[]): M {
     case 'trivia': return { ...C.pick(C.TRIVIA) };
     case 'family-feud': { const sv = simulateSurvey(C.pick(SURVEYS)); return { survey: { q: sv.q, answers: sv.answers.slice(0, 8) } }; }
     case 'fifth-grader': return { board: newBoard() };
+    case 'fifteen': return { g15: C.pick(GOALS15) };
+    case 'fast-money-mod': return { phase: 'play', order: C.shuffle(who), qs: newFastMoneyRound(5), turn: 0 };
     case 'thermostat': case 'thermostat-questions': return { holder: someone(), n: 1 + Math.floor(Math.random() * 10), prompts: C.shuffle(C.THERMO_PROMPTS).slice(0, 4) };
     case 'name-3-in-5': return { cats: C.shuffle(C.NAME3), order: who };
     case 'guess-the-sound': return { maker: someone(), sound: C.pick(C.SOUNDS_TO_MAKE) };
@@ -53,7 +56,12 @@ const metaOf = (s: SharedStore) => { const g = s.get<GameRef>('game'); return g 
 
 /** G3: while the asker speaks, the guessers must not hear them (the asker is still recorded). */
 export function mutedForMe(s: SharedStore, me: string): string[] {
-  const x = metaOf(s); if (!x || x.g.id !== 'fast-money') return [];
+  const x = metaOf(s); if (!x) return [];
+  if (x.g.id === 'fast-money-mod') { // G27: a player still waiting for their turn can't hear the player answering now
+    const pl = fmmPlayers(x.m); const cur = pl[x.m.turn ?? 0]; const mine = pl.indexOf(me);
+    return x.m.phase === 'play' && cur && mine > (x.m.turn ?? 0) ? [cur] : [];
+  }
+  if (x.g.id !== 'fast-money') return [];
   return x.m.phase === 'ask' && x.m.asker !== me ? [x.m.asker] : [];
 }
 /** G21: the sound maker's video is hidden from the guessers. */
@@ -85,6 +93,17 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
     case 'fast-money': return m.phase === 'ask'
       ? { title: game.name, big: `Question ${m.i + 1} of ${m.qs.length}`, lines: [`${name(m.asker)} is asking — the others can’t hear`] }
       : { title: game.name, big: '', lines: [], table: fmTable(s, P, m, name) };
+    case 'fifteen': {
+      const f = f15State(s, P, m, people.map((p) => p.identity));
+      return { title: `${game.name}: ${f.g.goal}`, big: f.done ? 'Who pulled it off?' : f.turn ? `${name(f.turn)}’s pick` : '',
+        lines: f.players.map((id) => `${name(id)} ($${f.spent(id)}): ${f.build(id).map((ii, ci) => (ii === null ? null : `${f.g.cats[ci].items[ii]} $${ii + 1}`)).filter(Boolean).join(' · ') || '—'}`) };
+    }
+    case 'fast-money-mod': {
+      const pl = fmmPlayers(m); const cur = pl[m.turn ?? 0];
+      if (m.phase === 'play') { const qi = s.get<number>(P + `q.${cur}`) ?? 0;
+        return { title: game.name, big: `${name(cur)} is answering`, lines: [`Question ${qi + 1} of ${m.qs.length}: ${m.qs[qi]?.q ?? ''}`, 'Answers revealed at the end'] }; }
+      return { title: game.name, big: '', lines: [], table: fmmTable(s, P, m, name) };
+    }
     case 'auction-draft': {
       const bp = auctionBidders(m, people.map((p) => p.identity));
       const a = auctionState(s, P, m, bp);
@@ -94,6 +113,11 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
       return { title: `${game.name}: ${m.cat}${m.blind ? ' (blind)' : ''}`, big, lines: [...sealed, ...lists] };
     }
     case 'trivia': return { title: game.name, big: m.q, lines: rev ? [m.a] : [] };
+    case 'blind-ranking': {
+      const shown = s.get<number>(P + 'shown') ?? 0;
+      const tiers = (id: string) => { const r = s.under<string>(`${P}t.${id}.`); return TIERS.map((t) => `${t}: ${Object.entries(r).filter(([, v]) => v === t).map(([k]) => m.items[Number(k)]).join(', ') || '—'}`).join('  '); };
+      return { title: `${game.name}: ${m.topic}`, big: m.items[shown] ?? 'All placed', lines: people.map((p) => `${name(p.identity)}  ${tiers(p.identity)}`) };
+    }
     case 'family-feud': {
       const f = feudState(s, P, m, people.map((p) => p.identity));
       const board = (m.survey as Survey).answers.map((x, i) => `${i + 1}. ${f.rev[String(i)] ? `${x.a} — ${x.n}` : '________'}`);
@@ -115,6 +139,8 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
 }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const TIERS = ['S', 'A', 'B', 'C', 'D', 'F'];
+const TIER_COLORS = ['#FF7F7F', '#FFBF7F', '#FFDF7F', '#BFFF7F', '#7FBFFF', '#BF7FBF'];
 
 function Timer({ endsAt }: { endsAt?: number }) {
   const [, tick] = useState(0);
@@ -227,20 +253,34 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
       if (m.phase === 'reveal') winners = fmWinners(fmTable(store, P, m, name), m.guessers ?? []);
       body = <FastMoney store={store} P={P} m={m} me={me} people={people} name={name} answer={(k, ph) => Answer({ k, placeholder: ph })} />; break;
     }
+    case 'fifteen': {
+      winners = f15Winners(store, P, m, who);
+      body = <Fifteen store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} again={again} />; break;
+    }
+    case 'fast-money-mod': {
+      if (m.phase === 'results') winners = fmmWinners(fmmTable(store, P, m, name), fmmPlayers(m));
+      body = <ModFastMoney store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} again={again} />; break;
+    }
     case 'blind-ranking': {
+      // Items come out one at a time; everyone drops each into a tier (S–F) without knowing what's next. No moving later.
       const shown = get<number>('shown') ?? 0; const item = m.items[shown] as string | undefined;
-      const mine = under<number>(`p.${me}.`);
-      const taken = new Set(Object.values(mine));
+      const mine = under<string>(`t.${me}.`);
       const placedCur = item !== undefined && mine[String(shown)] !== undefined;
+      const placedBy = people.filter((p) => item !== undefined && get(`t.${p.identity}.${shown}`) !== undefined).length;
       body = (<>
         <Big>{m.topic}</Big>
-        {item !== undefined ? (<><Secret>{item}</Secret>
-          {!placedCur ? <Row>{[1, 2, 3, 4, 5].map((n) => <button key={n} className="btn" disabled={taken.has(n)} onClick={() => set({ [`p.${me}.${shown}`]: n })}>#{n}</button>)}</Row> : <span className="muted">Placed. Waiting for the next item.</span>}
-          <button className="btn btn-primary" onClick={() => set({ shown: shown + 1 })}>Next item</button></>) : <Good>All five ranked</Good>}
+        {item !== undefined ? (<><span className="muted" style={{ fontSize: 13 }}>Item {shown + 1} of {m.items.length} · you can’t move it later</span><Secret>{item}</Secret>
+          {!placedCur ? <Row>{TIERS.map((t, i) => <button key={t} className="btn" style={{ minWidth: 48, fontWeight: 800, background: TIER_COLORS[i], color: '#111' }} onClick={() => set({ [`t.${me}.${shown}`]: t })}>{t}</button>)}</Row>
+            : <span className="muted">Placed in {mine[String(shown)]}. {placedBy}/{people.length} placed.</span>}
+          <button className="btn btn-primary" onClick={() => set({ shown: shown + 1 })}>Next item</button></>) : <Good>All {m.items.length} placed</Good>}
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${people.length}, minmax(0,1fr))`, gap: 12, width: '100%' }}>
-          {people.map((p) => { const r = under<number>(`p.${p.identity}.`); return (
-            <div key={p.identity} className="panel" style={{ padding: 10, background: 'var(--panel-2)' }}><strong>{p.isLocal ? 'You' : p.name}</strong>
-              {[1, 2, 3, 4, 5].map((n) => { const idx = Object.entries(r).find(([, v]) => v === n)?.[0]; return <div key={n} style={{ fontSize: 14 }}>#{n} {idx !== undefined ? m.items[Number(idx)] : '—'}</div>; })}
+          {people.map((p) => { const r = under<string>(`t.${p.identity}.`); return (
+            <div key={p.identity} className="panel" style={{ padding: 10, background: 'var(--panel-2)', display: 'flex', flexDirection: 'column', gap: 3 }}><strong>{p.isLocal ? 'You' : p.name}</strong>
+              {TIERS.map((t, i) => (
+                <div key={t} style={{ display: 'flex', gap: 6, alignItems: 'stretch', minHeight: 28, borderRadius: 6, background: 'var(--panel)' }}>
+                  <span style={{ width: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, borderRadius: '6px 0 0 6px', color: '#111', background: TIER_COLORS[i] }}>{t}</span>
+                  <span style={{ fontSize: 13, alignSelf: 'center', textAlign: 'left' }}>{Object.entries(r).filter(([, v]) => v === t).map(([k]) => m.items[Number(k)]).join(' · ')}</span>
+                </div>))}
             </div>); })}
         </div>
         {item === undefined && Again}
@@ -585,8 +625,10 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
   store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string; amHost: boolean; setM: (patch: M) => void;
 }) {
   const [amt, setAmt] = useState('');
-  const [claim, setClaim] = useState('');
   const [err, setErr] = useState('');
+  const [to, setTo] = useState<string | null>(null); // who the moderator is selling to
+  const [price, setPrice] = useState('');
+  const [custom, setCustom] = useState<{ cat: string; items: string } | null>(null);
   const everyone = people.map((p) => p.identity);
   const mod = auctionMod(m, everyone); const amMod = mod === me;
   const who = auctionBidders(m, everyone); const bidPeople = people.filter((p) => who.includes(p.identity));
@@ -604,9 +646,32 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
   };
   const sell = (by: string, price: number, bids?: Record<string, number>) => {
     set({ [`won.${cur}`]: { by, price }, cur: null, last: { item, by, price, ...(bids ? { bids } : {}) } });
-    setAmt(''); setClaim(''); setErr('');
+    setAmt(''); setErr(''); setTo(null); setPrice('');
   };
-  const putUp = (i: number) => { set({ cur: i, last: null, tie: null }); setAmt(''); setClaim(''); setErr(''); };
+  const putUp = (i: number) => { set({ cur: i, last: null, tie: null }); setAmt(''); setErr(''); setTo(null); setPrice(''); };
+  // The moderator (or, with two people, the host) decides who won each item and for how much.
+  const seller = amMod || (!mod && amHost);
+  const buyer = to && a.bidders.includes(to) ? to : (!m.blind && a.top ? a.top[0] : null);
+  const sellTo = () => {
+    if (!buyer) { setErr('Pick who won it'); return; }
+    const raw = price || (!m.blind && a.top && a.top[0] === buyer ? String(a.top[1]) : '');
+    const n = Math.floor(Number(raw.replace(/[$,\s]/g, '')));
+    if (!raw.trim() || !Number.isFinite(n) || n < 1) { setErr('Enter what they paid'); return; }
+    const cap = a.maxBid(buyer);
+    if (n > cap) { setErr(`${name(buyer)} can pay up to $${cap} (they need $1 for each empty slot)`); return; }
+    sell(buyer, n, m.blind && Object.keys(a.sealed).length ? a.sealed : undefined);
+  };
+  const SellBox = seller && (
+    <form onSubmit={(e) => { e.preventDefault(); sellTo(); }} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', padding: 12, borderRadius: 12, background: 'var(--panel-2)' }}>
+      <span style={{ fontSize: 14 }}>Who won it?</span>
+      <Row>{a.bidders.map((id) => <button type="button" key={id} className="btn" aria-pressed={buyer === id} onClick={() => { setTo(id); setErr(''); }}
+        style={{ minHeight: 32, background: buyer === id ? 'var(--accent)' : undefined, color: buyer === id ? 'var(--bg)' : undefined }}>{id === me ? 'Me' : name(id)} <span style={{ opacity: 0.7, fontSize: 12 }}>(max ${a.maxBid(id)})</span></button>)}</Row>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <span className="muted" style={{ fontSize: 13 }}>For</span>
+        <input className="input" inputMode="numeric" placeholder={!m.blind && a.top && buyer === a.top[0] ? `$${a.top[1]}` : '$'} value={price} onChange={(e) => { setPrice(e.target.value); setErr(''); }} style={{ width: 100, textAlign: 'center' }} />
+        <button className="btn btn-primary" disabled={!buyer}>{buyer ? `Sold to ${buyer === me ? 'me' : name(buyer)}` : 'Sold'}</button>
+      </div>
+    </form>);
 
   // Blind: everyone still bidding locks one sealed bid; the host reveals; highest wins and pays their bid.
   const sealedIn = Object.keys(a.sealed).length;
@@ -632,6 +697,25 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
         Blind auction <span className="muted">(everyone bids once in secret, highest wins)</span>
       </label>)}
 
+    {/* Before anything is sold, the moderator picks what everyone is building. */}
+    {amHost && cur == null && !Object.keys(a.won).length && (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', padding: 12, borderRadius: 12, background: 'var(--panel-2)', width: '100%' }}>
+        <span style={{ fontSize: 14 }}>What are they building?</span>
+        <Row>{C.DRAFT_POOLS.map((p) => <button key={p.cat} className="btn" aria-pressed={m.cat === p.cat} style={{ minHeight: 30, fontSize: 13, background: m.cat === p.cat ? 'var(--accent)' : undefined, color: m.cat === p.cat ? 'var(--bg)' : undefined }}
+          onClick={() => { setCustom(null); setM({ cat: p.cat, pool: C.shuffle(p.items).slice(0, SLOTS * who.length + 3) }); }}>{p.cat}</button>)}
+          <button className="btn" style={{ minHeight: 30, fontSize: 13 }} onClick={() => setCustom(custom ? null : { cat: 'Build a ', items: '' })}>Your own…</button></Row>
+        {custom && (
+          <form onSubmit={(e) => { e.preventDefault(); const items = custom.items.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+            if (!custom.cat.trim() || items.length < SLOTS) { setErr(`Give it a name and at least ${SLOTS} items, separated by commas`); return; }
+            setErr(''); setM({ cat: custom.cat.trim(), pool: C.shuffle(items) }); setCustom(null); }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center', width: '100%', maxWidth: 520 }}>
+            <input className="input" placeholder="Build a…" value={custom.cat} onChange={(e) => setCustom({ ...custom, cat: e.target.value })} style={{ width: '100%' }} />
+            <textarea className="input" placeholder="Items, separated by commas" value={custom.items} onChange={(e) => setCustom({ ...custom, items: e.target.value })} rows={3} style={{ width: '100%' }} />
+            <button className="btn btn-primary">Use this</button>
+          </form>)}
+        {err && cur == null && <span style={{ color: 'var(--rec)', fontSize: 13 }}>{err}</span>}
+      </div>)}
+
     {a.last && cur == null && <Good>{name(a.last.by)} got {a.last.item} for ${a.last.price}{a.last.bids ? ` · bids: ${Object.entries(a.last.bids).map(([id, v]) => `${name(id)} $${v}`).join(', ')}` : ''}</Good>}
 
     {/* Picking the next item: only the host sees what's left in the pool. */}
@@ -645,14 +729,10 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
       {!m.blind ? (<>
         <span>{a.top ? `${name(a.top[0])} leads at $${a.top[1]}` : 'Bid out loud or type a bid'}</span>
         {Object.keys(a.live).length > 0 && <span className="muted" style={{ fontSize: 13 }}>{Object.entries(a.live).sort((x, y) => y[1] - x[1]).map(([id, v]) => `${name(id)} $${v}`).join(' · ')}</span>}
-        {amMod && a.top && <button className="btn btn-primary" onClick={() => sell(a.top![0], a.top![1])}>Sold to {name(a.top[0])} for ${a.top[1]}</button>}
+        {SellBox}
         {!full && (<>
           <form onSubmit={(e) => { e.preventDefault(); const n = check(amt, (a.top?.[1] ?? 0) + 1); if (n !== null) { set({ [`bid.${cur}.${me}`]: n }); setAmt(''); } }} style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
             {input(amt, setAmt, `$ up to ${max}`)}<button className="btn">Bid</button>
-          </form>
-          <form onSubmit={(e) => { e.preventDefault(); const n = check(claim || (a.top && a.top[0] === me ? String(a.top[1]) : '')); if (n !== null) sell(me, n); }} style={{ display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center' }}>
-            <span className="muted" style={{ fontSize: 13 }}>Won it? What did you pay:</span>
-            {input(claim, setClaim, a.top && a.top[0] === me ? `$${a.top[1]}` : '$')}<button className="btn btn-primary">I won it</button>
           </form>
         </>)}
       </>) : (<>
@@ -664,6 +744,8 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
             </form>)}
         <span className="muted" style={{ fontSize: 13 }}>{a.bidders.map((id) => `${name(id)} ${a.sealed[id] !== undefined ? '✓' : '…'}`).join(' · ')}</span>
         {amHost && <button className="btn btn-primary" disabled={!allSealed && sealedIn === 0} onClick={revealBlind}>{allSealed ? 'Reveal bids' : `Reveal now (${sealedIn}/${a.bidders.length} in)`}</button>}
+        {seller && <span className="muted" style={{ fontSize: 13 }}>Or decide it yourself:</span>}
+        {SellBox}
       </>)}
       {err && <span style={{ color: 'var(--rec)', fontSize: 13 }}>{err}</span>}
       {amHost && <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ cur: null, tie: null })}>Put it back</button>}
@@ -681,6 +763,255 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
             </div>); })}
         </div>); })}
     </div>
+  </>);
+}
+
+/* ---------------- $15 (G28) ---------------- */
+
+/** With 3+ people whoever pressed Play moderates (picks the goal, can pick for whoever's turn it is, undo); the others
+ *  play. With two players the table is shared, so a picked item is gone for the other. Keys under g.<round>.:
+ *  pick.<cat>.<item> = who took it, t = turn counter, vote.<id>. */
+const f15Mod = (m: M, who: string[]): string | null => (m.host && who.length >= 3 && who.includes(m.host) ? m.host : null);
+function f15State(s: SharedStore, P: string, m: M, who: string[]) {
+  const mod = f15Mod(m, who); const players = who.filter((id) => id !== mod);
+  const g = m.g15 as Goal15;
+  const picks = s.under<string>(P + 'pick.');
+  const takenBy = (ci: number, ii: number) => picks[`${ci}.${ii}`] ?? null;
+  const build = (id: string) => g.cats.map((_, ci) => { const ii = g.cats[ci].items.findIndex((_, k) => takenBy(ci, k) === id); return ii < 0 ? null : ii; });
+  const spent = (id: string) => build(id).reduce<number>((a, ii) => a + (ii === null ? 0 : ii + 1), 0);
+  const full = (id: string) => build(id).every((ii) => ii !== null);
+  /** Can `id` take item ii in category ci and still finish every other category within $15? */
+  const canPick = (id: string, ci: number, ii: number) => {
+    if (takenBy(ci, ii) || build(id)[ci] !== null) return false;
+    const rest = g.cats.reduce((a, c, k) => a + (k === ci || build(id)[k] !== null ? 0 : cheapest(c, (it) => !!takenBy(k, c.items.indexOf(it)))), 0);
+    return spent(id) + ii + 1 + rest <= BUDGET15;
+  };
+  const anyPick = (id: string) => g.cats.some((c, ci) => c.items.some((_, ii) => canPick(id, ci, ii)));
+  const t = s.get<number>(P + 't') ?? 0;
+  const open = players.filter((id) => !full(id));
+  const turn = open.length ? players.filter((id) => !full(id))[t % open.length] : null;
+  const done = players.length > 0 && !open.length;
+  return { mod, players, g, takenBy, build, spent, full, canPick, anyPick, t, turn, done };
+}
+
+function Fifteen({ store, P, m, me, people, name, setM, again }: {
+  store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string; setM: (patch: M) => void; again: () => void;
+}) {
+  const who = people.map((p) => p.identity);
+  const f = f15State(store, P, m, who);
+  const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
+  const amMod = f.mod === me; const isHost = m.host === me || !who.includes(m.host);
+  const runs = amMod || (!f.mod && isHost); // who can change the goal and undo
+  const you = (id: string) => (id === me ? 'You' : name(id));
+  const nothingPicked = f.players.every((id) => f.build(id).every((ii) => ii === null));
+  const myTurn = f.turn === me;
+  // Over budget can only happen if the other player took every cheap option: then any free item is allowed.
+  const stuck = f.turn ? !f.anyPick(f.turn) : false;
+  const pick = (ci: number, ii: number) => {
+    if (!f.turn || f.takenBy(ci, ii) || f.build(f.turn)[ci] !== null) return;
+    const c = f.g.cats[ci];
+    if (stuck ? cheapest(c, (x) => !!f.takenBy(ci, c.items.indexOf(x))) !== ii + 1 : !f.canPick(f.turn, ci, ii)) return;
+    set({ [`pick.${ci}.${ii}`]: f.turn, t: f.t + 1 });
+  };
+  const votes = store.under<string>(P + 'vote.');
+  const tally: Record<string, number> = {}; for (const v of Object.values(votes)) tally[v] = (tally[v] ?? 0) + 1;
+
+  return (<>
+    <Big>${BUDGET15} to {f.g.goal.charAt(0).toLowerCase() + f.g.goal.slice(1)}</Big>
+    <span className="muted">One item from each category · items cost $1–$5 · stay within ${BUDGET15}{f.players.length > 1 ? ' · once it’s picked, it’s gone' : ''}{f.mod ? (amMod ? ' · You’re moderating' : ` · ${name(f.mod)} is moderating`) : ''}</span>
+    {runs && nothingPicked && (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
+        <span style={{ fontSize: 14 }}>Pick the goal</span>
+        <Row>{GOALS15.map((g) => <button key={g.goal} className="btn" aria-pressed={f.g.goal === g.goal} style={{ minHeight: 30, fontSize: 13, background: f.g.goal === g.goal ? 'var(--accent)' : undefined, color: f.g.goal === g.goal ? 'var(--bg)' : undefined }} onClick={() => setM({ g15: g })}>{g.goal}</button>)}</Row>
+      </div>)}
+    {!f.done && f.turn && <span style={{ fontWeight: 600 }}>{myTurn ? 'Your pick' : `${name(f.turn)}’s pick`}{amMod ? ' — tap what they say' : ''} · ${BUDGET15 - f.spent(f.turn)} left{stuck ? ' · nothing fits $15 anymore, cheapest items only' : ''}</span>}
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${f.g.cats.length}, minmax(0, 1fr))`, gap: 8, width: '100%' }}>
+      {f.g.cats.map((c, ci) => (
+        <div key={ci} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, color: 'var(--accent-text)' }}>{c.name.toUpperCase()}</span>
+          {c.items.map((it, ii) => {
+            const by = f.takenBy(ci, ii);
+            const can = !f.done && !!f.turn && (myTurn || amMod) && !by && f.build(f.turn)[ci] === null && (stuck ? cheapest(c, (x) => !!f.takenBy(ci, c.items.indexOf(x))) === ii + 1 : f.canPick(f.turn, ci, ii));
+            return (
+              <button key={ii} className="btn" disabled={!can} onClick={() => pick(ci, ii)} title={by ? `Picked by ${name(by)}` : undefined}
+                style={{ minHeight: 44, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 13, textAlign: 'left', padding: '4px 10px',
+                  opacity: by ? 0.45 : can || f.done ? 1 : 0.7, textDecoration: by && f.players.length > 1 ? 'line-through' : undefined }}>
+                <span>{it}{by && <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', textDecoration: 'none' }}>{you(by)}</span>}</span>
+                <strong style={{ color: 'var(--good)' }}>${ii + 1}</strong>
+              </button>); })}
+        </div>))}
+    </div>
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${f.players.length}, minmax(0,1fr))`, gap: 12, width: '100%' }}>
+      {f.players.map((id) => { const b = f.build(id); return (
+        <div key={id} className="panel" style={{ padding: 10, background: 'var(--panel-2)', textAlign: 'left' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}><strong>{you(id)}</strong><span className="muted" style={{ color: f.spent(id) > BUDGET15 ? 'var(--rec)' : undefined }}>${f.spent(id)} of ${BUDGET15}</span></div>
+          {f.g.cats.map((c, ci) => { const ii = b[ci]; return (
+            <div key={ci} style={{ fontSize: 14, display: 'flex', justifyContent: 'space-between', gap: 6, opacity: ii === null ? 0.4 : 1 }}>
+              <span><span className="muted">{c.name}:</span> {ii === null ? '—' : c.items[ii]}</span>
+              {ii !== null && <span>${ii + 1}{runs && <button className="btn btn-ghost" title="Undo this pick" aria-label="Undo this pick" style={{ minHeight: 20, padding: '0 4px', fontSize: 12 }} onClick={() => set({ [`pick.${ci}.${ii}`]: null })}>×</button>}</span>}
+            </div>); })}
+        </div>); })}
+    </div>
+    {runs && !f.done && f.turn && f.players.length > 1 && <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ t: f.t + 1 })}>Skip turn</button>}
+    {f.done && (<>
+      {f.players.length > 1 ? (<>
+        <span>Who pulled it off?</span>
+        <Vote people={people.filter((p) => f.players.includes(p.identity))} mine={votes[me]} onVote={(id) => set({ [`vote.${me}`]: id })} />
+        <span className="muted" style={{ fontSize: 13 }}>{Object.keys(tally).length ? f.players.map((id) => `${you(id)} ${tally[id] ?? 0}`).join(' · ') : 'Everyone votes, the moderator can also pick the winner below'}</span>
+      </>) : <Good>Done — ${f.spent(f.players[0])} spent. Did it work?</Good>}
+      {runs && <button className="btn btn-primary" onClick={again}>New goal</button>}
+    </>)}
+  </>);
+}
+function f15Winners(s: SharedStore, P: string, m: M, who: string[]): string[] | null {
+  const f = f15State(s, P, m, who); if (!f.done || f.players.length < 2) return null;
+  const t: Record<string, number> = {}; for (const v of Object.values(s.under<string>(P + 'vote.'))) t[v] = (t[v] ?? 0) + 1;
+  const top = Math.max(0, ...Object.values(t)); const lead = Object.keys(t).filter((id) => t[id] === top);
+  return top > 0 && lead.length === 1 && Object.keys(s.under(P + 'vote.')).length >= who.length ? lead : null;
+}
+
+/* ---------------- Fast Money, moderated (G27) ---------------- */
+
+/** The moderator is whoever pressed Play; everyone else plays, one after another. Keys under g.<round>.:
+ *  q.<id> = question the player is on, a.<id>.<qi> = answer the moderator entered ('' = no answer),
+ *  pts.<qi>.<id> = points the moderator changed, end.<id> = that player's clock, shown = result rows revealed. */
+const fmmPlayers = (m: M): string[] => ((m.order ?? []) as string[]).filter((id) => id !== m.host);
+const FMM_SECS = [20, 25, 25];
+const fmmAnswer = (s: SharedStore, P: string, id: string, qi: number) => s.get<string | null>(`${P}a.${id}.${qi}`) ?? null;
+const fmmPoints = (s: SharedStore, P: string, sv: Survey, qi: number, id: string) =>
+  s.get<number>(`${P}pts.${qi}.${id}`) ?? autoPoints(fmmAnswer(s, P, id, qi), sv);
+
+/** Results board (same look as G3): the moderator reveals it one question at a time. */
+export function fmmTable(s: SharedStore, P: string, m: M, name: (id: string) => string): FmTable {
+  const pl = fmmPlayers(m); const qs: Survey[] = m.qs ?? []; const shown = s.get<number>(P + 'shown') ?? 0;
+  const totals = pl.map(() => 0);
+  const rows = qs.map((sv, i) => ({
+    q: i < shown ? sv.q : null,
+    cells: pl.map((id, j) => {
+      if (i >= shown) return { a: null, p: null };
+      const p = fmmPoints(s, P, sv, i, id); totals[j] += p;
+      return { a: fmmAnswer(s, P, id, i) || '—', p };
+    }),
+  }));
+  return { cols: pl.map(name), rows, totals, done: pl.length > 0 && shown >= qs.length };
+}
+/** One player needs 200 to win; with two, the higher total wins. */
+export function fmmWinners(t: FmTable, pl: string[]): string[] | null {
+  if (!t.done || !pl.length) return null;
+  if (pl.length === 1) return t.totals[0] >= 200 ? [pl[0]] : [];
+  const top = Math.max(...t.totals); return top > 0 ? pl.filter((_, j) => t.totals[j] === top) : [];
+}
+
+function ModFastMoney({ store, P, m, me, people, name, setM, again }: {
+  store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string; setM: (patch: M) => void; again: () => void;
+}) {
+  const [said, setSaid] = useState('');
+  const [warn, setWarn] = useState('');
+  const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
+  const who = people.map((p) => p.identity);
+  const qs: Survey[] = m.qs; const pl = fmmPlayers(m);
+  // The moderator runs everything; if they've dropped out, anyone can carry on.
+  const amMod = m.host === me || !who.includes(m.host);
+  const you = (id: string) => (id === me ? 'You' : name(id));
+
+  if (m.phase === 'results') {
+    const t = fmmTable(store, P, m, name); const shown = store.get<number>(P + 'shown') ?? 0;
+    const w = fmmWinners(t, pl); const sum = t.totals.reduce((a, b) => a + b, 0);
+    return (<>
+      <Big>{t.done ? 'Results' : shown ? 'Revealing the results…' : 'Time’s up — results coming'}</Big>
+      <FmBoardView t={t} canEdit={amMod} onEdit={(i, j, v) => set({ [`pts.${i}.${pl[j]}`]: v })} />
+      {amMod && !t.done && <Row>
+        <button className="btn btn-primary" onClick={() => set({ shown: shown + 1 })}>Reveal question {shown + 1}</button>
+        <button className="btn" onClick={() => set({ shown: qs.length })}>Reveal all</button>
+      </Row>}
+      {amMod && shown > 0 && <span className="muted" style={{ fontSize: 13 }}>Click any points box to change it.</span>}
+      {t.done && (<>
+        <Good>{pl.length === 1
+          ? (t.totals[0] >= 200 ? `${you(pl[0])} hit ${t.totals[0]} — over 200, that’s a win!` : `${you(pl[0])} scored ${t.totals[0]} — ${200 - t.totals[0]} short of 200`)
+          : w?.length ? `${w.map(you).join(' & ')} win${w.length > 1 || w[0] === me ? '' : 's'} with ${Math.max(...t.totals)}` : 'Nobody scored'}</Good>
+        {pl.length > 1 && <span className="muted">Combined: {sum} {sum >= 200 ? '(cleared 200!)' : `(${200 - sum} short of 200)`}</span>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14, textAlign: 'left' }}>
+          <span className="muted" style={{ fontSize: 12, letterSpacing: 1 }}>TOP ANSWERS</span>
+          {qs.map((sv, i) => <span key={i}><span className="muted">{i + 1}. {sv.q}:</span> {sv.answers.slice(0, 3).map((x) => `${x.a} ${x.n}`).join(' · ')}</span>)}
+        </div>
+        {amMod && <button className="btn btn-primary" onClick={again}>Play again</button>}
+      </>)}
+    </>);
+  }
+
+  // ---- play: one player at a time ----
+  const turn: number = m.turn ?? 0; const cur = pl[turn];
+  if (!cur) return <span className="muted">Fast Money needs a moderator and at least one player.</span>;
+  const qi = store.get<number>(P + `q.${cur}`) ?? 0; const sv = qs[qi];
+  const answered = (id: string, i: number) => fmmAnswer(store, P, id, i) !== null;
+  const done = qs.every((_, i) => answered(cur, i));
+  const endsAt = store.get<number>(P + `end.${cur}`) ?? undefined;
+  const timeUp = !!endsAt && Date.now() >= endsAt;
+  const secs = FMM_SECS[Math.min(turn, FMM_SECS.length - 1)];
+  const isLast = turn >= pl.length - 1;
+  /** Next unanswered question after `from` (wrapping round), or -1 when all are answered. */
+  const nextOpen = (from: number, also?: number) => {
+    for (let k = 1; k <= qs.length; k++) { const i = (from + k) % qs.length; if (i !== also && !answered(cur, i)) return i; }
+    return -1;
+  };
+  const accept = (text: string) => {
+    const v = text.trim(); setWarn('');
+    if (v) { // a repeat of an earlier player's answer doesn't count: ask for another
+      const hit = matchAnswer(v, sv);
+      const dup = pl.slice(0, turn).find((id) => { const a = fmmAnswer(store, P, id, qi); return !!a && (norm(a) === norm(v) || (hit >= 0 && matchAnswer(a, sv) === hit)); });
+      if (dup) { setWarn(`“${v}” was already said by ${name(dup)} — ask for another answer`); return; }
+    }
+    const nx = nextOpen(qi, qi);
+    set({ [`a.${cur}.${qi}`]: v, [`q.${cur}`]: nx < 0 ? qi : nx }); setSaid('');
+  };
+  const pass = () => { const nx = nextOpen(qi); if (nx >= 0) set({ [`q.${cur}`]: nx }); setSaid(''); setWarn(''); };
+  const finishTurn = () => { setSaid(''); setWarn(''); if (isLast) { setM({ phase: 'results' }); set({ shown: 0 }); } else setM({ turn: turn + 1 }); };
+  const dots = <span style={{ letterSpacing: 4 }}>{qs.map((_, i) => (answered(cur, i) ? '●' : '○')).join('')}</span>;
+
+  if (!amMod) {
+    const mine = cur === me; const waiting = pl.indexOf(me) > turn;
+    return (<>
+      <span className="muted">{name(m.host)} is moderating · {pl.length > 1 ? `player ${turn + 1} of ${pl.length}` : 'one player'}</span>
+      <Big>{mine ? 'Your turn — answer out loud!' : `${name(cur)} is answering`}</Big>
+      {endsAt && !done ? <Timer endsAt={endsAt} /> : !done && <span className="muted">{secs} seconds once the clock starts</span>}
+      {!done && <Secret>{qi + 1}. {sv.q}</Secret>}
+      {dots}
+      <span className="muted" style={{ fontSize: 13 }}>{waiting ? `You can’t hear ${name(cur)} right now — your turn is next. ` : ''}Answers stay hidden until the moderator reveals the results.</span>
+    </>);
+  }
+
+  const prev = pl.slice(0, turn).map((id) => ({ id, a: fmmAnswer(store, P, id, qi) })).filter((x) => x.a);
+  return (<>
+    <span className="muted">You’re moderating · {you(cur)}{pl.length > 1 ? ` (player ${turn + 1} of ${pl.length})` : ''} is answering · {dots}</span>
+    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+      {endsAt ? <Timer endsAt={endsAt} /> : <button className="btn btn-primary" onClick={() => set({ [`end.${cur}`]: Date.now() + secs * 1000 })}>Start the clock ({secs}s)</button>}
+      {endsAt && <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ [`end.${cur}`]: Date.now() + 15000 })}>+15s</button>}
+    </div>
+    {!done ? (<>
+      <Secret>Read aloud: {qi + 1}. {sv.q}</Secret>
+      {prev.length > 0 && <span style={{ color: 'var(--warn)', fontSize: 14 }}>Already said: {prev.map((x) => `${name(x.id)} “${x.a}”`).join(' · ')}</span>}
+      <form onSubmit={(e) => { e.preventDefault(); if (said.trim()) accept(said); }} style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+        <input className="input" autoFocus placeholder={`What did ${name(cur)} say?`} value={said} onChange={(e) => { setSaid(e.target.value); setWarn(''); }} style={{ width: 260 }} />
+        <button className="btn btn-primary">Accept</button>
+      </form>
+      {warn && <span style={{ color: 'var(--rec)', fontSize: 14 }}>{warn}</span>}
+      <Row>
+        <button className="btn" onClick={pass} disabled={nextOpen(qi) < 0}>Pass (come back to it)</button>
+        <button className="btn" onClick={() => accept('')}>No answer</button>
+      </Row>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }}>
+        <span className="muted" style={{ fontSize: 12 }}>Survey of 200 · only you see this · tap to accept</span>
+        <Row>{sv.answers.map((x, i) => <button key={i} className="btn" style={{ minHeight: 30, fontSize: 13, opacity: 0.8 }} onClick={() => accept(x.a)}>{x.a} · {x.n}</button>)}</Row>
+      </div>
+    </>) : <Good>All 5 answered</Good>}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 14, minWidth: 280, textAlign: 'left' }}>
+      {qs.map((q, i) => { const a = fmmAnswer(store, P, cur, i); return (
+        <div key={i} onClick={() => !done && set({ [`q.${cur}`]: i })} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, cursor: done ? 'default' : 'pointer', fontWeight: i === qi && !done ? 700 : 400 }}>
+          <span className="muted">{i + 1}. {q.q.length > 34 ? q.q.slice(0, 33) + '…' : q.q}</span>
+          <span>{a === null ? '' : a ? `${a} · ${autoPoints(a, q)}` : '—'}{a !== null && <button className="btn btn-ghost" title="Clear this answer" aria-label="Clear this answer" style={{ minHeight: 20, padding: '0 4px', fontSize: 12 }} onClick={(e) => { e.stopPropagation(); set({ [`a.${cur}.${i}`]: null, [`q.${cur}`]: i }); }}>×</button>}</span>
+        </div>); })}
+    </div>
+    {(done || timeUp || endsAt) && <button className={done || timeUp ? 'btn btn-primary' : 'btn'} onClick={finishTurn}>{isLast ? 'Show the results' : `Next: ${name(pl[turn + 1])}`}</button>}
   </>);
 }
 
