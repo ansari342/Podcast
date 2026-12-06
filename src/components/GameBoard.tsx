@@ -37,6 +37,7 @@ function initMeta(id: GameId, people: Person[]): M {
     case 'fifth-grader': return { board: newBoard() };
     case 'fifteen': return { g15: C.pick(GOALS15) };
     case 'fast-money-mod': return { phase: 'play', order: C.shuffle(who), qs: newFastMoneyRound(5), turn: 0 };
+    case 'rare-air': return { phase: 'play', order: C.shuffle(who), qs: newFastMoneyRound(5), turn: 0, rare: true };
     case 'thermostat': case 'thermostat-questions': return { holder: someone(), n: 1 + Math.floor(Math.random() * 10), prompts: C.shuffle(C.THERMO_PROMPTS).slice(0, 4) };
     case 'name-3-in-5': return { cats: C.shuffle(C.NAME3), order: who };
     case 'guess-the-sound': return { maker: someone(), sound: C.pick(C.SOUNDS_TO_MAKE) };
@@ -57,7 +58,7 @@ const metaOf = (s: SharedStore) => { const g = s.get<GameRef>('game'); return g 
 /** G3: while the asker speaks, the guessers must not hear them (the asker is still recorded). */
 export function mutedForMe(s: SharedStore, me: string): string[] {
   const x = metaOf(s); if (!x) return [];
-  if (x.g.id === 'fast-money-mod') { // G27: a player still waiting for their turn can't hear the player answering now
+  if (x.g.id === 'fast-money-mod' || x.g.id === 'rare-air') { // G27/G29: a player still waiting for their turn can't hear the player answering now
     const pl = fmmPlayers(x.m); const cur = pl[x.m.turn ?? 0]; const mine = pl.indexOf(me);
     return x.m.phase === 'play' && cur && mine > (x.m.turn ?? 0) ? [cur] : [];
   }
@@ -98,7 +99,7 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
       return { title: `${game.name}: ${f.g.goal}`, big: f.done ? 'Who pulled it off?' : f.turn ? `${name(f.turn)}’s pick` : '',
         lines: f.players.map((id) => `${name(id)} ($${f.spent(id)}): ${f.build(id).map((ii, ci) => (ii === null ? null : `${f.g.cats[ci].items[ii]} $${ii + 1}`)).filter(Boolean).join(' · ') || '—'}`) };
     }
-    case 'fast-money-mod': {
+    case 'fast-money-mod': case 'rare-air': {
       const pl = fmmPlayers(m); const cur = pl[m.turn ?? 0];
       if (m.phase === 'play') { const qi = s.get<number>(P + `q.${cur}`) ?? 0;
         return { title: game.name, big: `${name(cur)} is answering`, lines: [`Question ${qi + 1} of ${m.qs.length}: ${m.qs[qi]?.q ?? ''}`, 'Answers revealed at the end'] }; }
@@ -265,8 +266,8 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
       winners = f15Winners(store, P, m, who);
       body = <Fifteen store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} again={again} />; break;
     }
-    case 'fast-money-mod': {
-      if (m.phase === 'results') winners = fmmWinners(fmmTable(store, P, m, name), fmmPlayers(m));
+    case 'fast-money-mod': case 'rare-air': {
+      if (m.phase === 'results') winners = fmmWinners(fmmTable(store, P, m, name), fmmPlayers(m), !!m.rare);
       body = <ModFastMoney store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} again={again} />; break;
     }
     case 'blind-ranking': {
@@ -944,8 +945,17 @@ function f15Winners(s: SharedStore, P: string, m: M, who: string[]): string[] | 
 const fmmPlayers = (m: M): string[] => ((m.order ?? []) as string[]).filter((id) => id !== m.host);
 const FMM_SECS = [20, 25, 25];
 const fmmAnswer = (s: SharedStore, P: string, id: string, qi: number) => s.get<string | null>(`${P}a.${id}.${qi}`) ?? null;
-const fmmPoints = (s: SharedStore, P: string, sv: Survey, qi: number, id: string) =>
-  s.get<number>(`${P}pts.${qi}.${id}`) ?? autoPoints(fmmAnswer(s, P, id, qi), sv);
+/** Rare Air (G29): an answer has to be on the survey board, and the fewer people said it the more it's worth —
+ *  the most common answer scores 10, the rarest one on the board 100. Off the board scores 0 (the moderator can change it). */
+export function rarePoints(guess: string | null | undefined, sv: Survey): number {
+  const i = matchAnswer(guess, sv); if (i < 0) return 0;
+  const ns = sv.answers.map((x) => x.n); const hi = Math.max(...ns), lo = Math.min(...ns);
+  return hi === lo ? 100 : Math.round(10 + (90 * (hi - sv.answers[i].n)) / (hi - lo));
+}
+const pointsFor = (rare: boolean, guess: string | null | undefined, sv: Survey) => (rare ? rarePoints(guess, sv) : autoPoints(guess, sv));
+const fmmPoints = (s: SharedStore, P: string, sv: Survey, qi: number, id: string, rare = false) =>
+  s.get<number>(`${P}pts.${qi}.${id}`) ?? pointsFor(rare, fmmAnswer(s, P, id, qi), sv);
+const RARE_TARGET = 300;
 
 /** Results board (same look as G3): the moderator reveals it one question at a time. */
 export function fmmTable(s: SharedStore, P: string, m: M, name: (id: string) => string): FmTable {
@@ -955,16 +965,16 @@ export function fmmTable(s: SharedStore, P: string, m: M, name: (id: string) => 
     q: i < shown ? sv.q : null,
     cells: pl.map((id, j) => {
       if (i >= shown) return { a: null, p: null };
-      const p = fmmPoints(s, P, sv, i, id); totals[j] += p;
+      const p = fmmPoints(s, P, sv, i, id, !!m.rare); totals[j] += p;
       return { a: fmmAnswer(s, P, id, i) || '—', p };
     }),
   }));
   return { cols: pl.map(name), rows, totals, done: pl.length > 0 && shown >= qs.length };
 }
-/** One player needs 200 to win; with two, the higher total wins. */
-export function fmmWinners(t: FmTable, pl: string[]): string[] | null {
+/** One player needs 200 to win (300 in Rare Air); with two, the higher total wins. */
+export function fmmWinners(t: FmTable, pl: string[], rare = false): string[] | null {
   if (!t.done || !pl.length) return null;
-  if (pl.length === 1) return t.totals[0] >= 200 ? [pl[0]] : [];
+  if (pl.length === 1) return t.totals[0] >= (rare ? RARE_TARGET : 200) ? [pl[0]] : [];
   const top = Math.max(...t.totals); return top > 0 ? pl.filter((_, j) => t.totals[j] === top) : [];
 }
 
@@ -979,13 +989,14 @@ function ModFastMoney({ store, P, m, me, people, name, setM, again }: {
   // The moderator runs everything; if they've dropped out, anyone can carry on.
   const amMod = m.host === me || !who.includes(m.host);
   const you = (id: string) => (id === me ? 'You' : name(id));
+  const rare = !!m.rare; // Rare Air (G29): rarest answer on the board wins, repeats are fine
 
   if (m.phase === 'results') {
     const t = fmmTable(store, P, m, name); const shown = store.get<number>(P + 'shown') ?? 0;
-    const w = fmmWinners(t, pl); const sum = t.totals.reduce((a, b) => a + b, 0);
+    const w = fmmWinners(t, pl, rare); const sum = t.totals.reduce((a, b) => a + b, 0); const goal = rare ? RARE_TARGET : 200;
     return (<>
       <Big>{t.done ? 'Results' : shown ? 'Revealing the results…' : 'Time’s up — results coming'}</Big>
-      <FmBoardView t={t} canEdit={amMod} onEdit={(i, j, v) => set({ [`pts.${i}.${pl[j]}`]: v })} />
+      <FmBoardView t={t} canEdit={amMod} onEdit={(i, j, v) => set({ [`pts.${i}.${pl[j]}`]: v })} rare={rare} />
       {amMod && !t.done && <Row>
         <button className="btn btn-primary" onClick={() => set({ shown: shown + 1 })}>Reveal question {shown + 1}</button>
         <button className="btn" onClick={() => set({ shown: qs.length })}>Reveal all</button>
@@ -993,12 +1004,12 @@ function ModFastMoney({ store, P, m, me, people, name, setM, again }: {
       {amMod && shown > 0 && <span className="muted" style={{ fontSize: 13 }}>Click any points box to change it.</span>}
       {t.done && (<>
         <Good>{pl.length === 1
-          ? (t.totals[0] >= 200 ? `${you(pl[0])} hit ${t.totals[0]} — over 200, that’s a win!` : `${you(pl[0])} scored ${t.totals[0]} — ${200 - t.totals[0]} short of 200`)
+          ? (t.totals[0] >= goal ? `${you(pl[0])} hit ${t.totals[0]} — over ${goal}, that’s a win!` : `${you(pl[0])} scored ${t.totals[0]} — ${goal - t.totals[0]} short of ${goal}`)
           : w?.length ? `${w.map(you).join(' & ')} win${w.length > 1 || w[0] === me ? '' : 's'} with ${Math.max(...t.totals)}` : 'Nobody scored'}</Good>
-        {pl.length > 1 && <span className="muted">Combined: {sum} {sum >= 200 ? '(cleared 200!)' : `(${200 - sum} short of 200)`}</span>}
+        {pl.length > 1 && !rare && <span className="muted">Combined: {sum} {sum >= 200 ? '(cleared 200!)' : `(${200 - sum} short of 200)`}</span>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14, textAlign: 'left' }}>
-          <span className="muted" style={{ fontSize: 12, letterSpacing: 1 }}>TOP ANSWERS</span>
-          {qs.map((sv, i) => <span key={i}><span className="muted">{i + 1}. {sv.q}:</span> {sv.answers.slice(0, 3).map((x) => `${x.a} ${x.n}`).join(' · ')}</span>)}
+          <span className="muted" style={{ fontSize: 12, letterSpacing: 1 }}>{rare ? 'RAREST ANSWERS ON THE BOARD' : 'TOP ANSWERS'}</span>
+          {qs.map((sv, i) => <span key={i}><span className="muted">{i + 1}. {sv.q}:</span> {(rare ? [...sv.answers].reverse() : sv.answers).slice(0, 3).map((x) => `${x.a} ${x.n}`).join(' · ')}</span>)}
         </div>
         {amMod && <button className="btn btn-primary" onClick={again}>Play again</button>}
       </>)}
@@ -1022,7 +1033,7 @@ function ModFastMoney({ store, P, m, me, people, name, setM, again }: {
   };
   const accept = (text: string) => {
     const v = text.trim(); setWarn('');
-    if (v) { // a repeat of an earlier player's answer doesn't count: ask for another
+    if (v && !rare) { // a repeat of an earlier player's answer doesn't count: ask for another
       const hit = matchAnswer(v, sv);
       const dup = pl.slice(0, turn).find((id) => { const a = fmmAnswer(store, P, id, qi); return !!a && (norm(a) === norm(v) || (hit >= 0 && matchAnswer(a, sv) === hit)); });
       if (dup) { setWarn(`“${v}” was already said by ${name(dup)} — ask for another answer`); return; }
@@ -1042,7 +1053,7 @@ function ModFastMoney({ store, P, m, me, people, name, setM, again }: {
       {endsAt && !done ? <Timer endsAt={endsAt} /> : !done && <span className="muted">{secs} seconds once the clock starts</span>}
       {!done && <Secret>{qi + 1}. {sv.q}</Secret>}
       {dots}
-      <span className="muted" style={{ fontSize: 13 }}>{waiting ? `You can’t hear ${name(cur)} right now — your turn is next. ` : ''}Answers stay hidden until the moderator reveals the results.</span>
+      <span className="muted" style={{ fontSize: 13 }}>{rare ? 'Go obscure: the fewer people who gave your answer, the more it’s worth — but it has to be on the board. ' : ''}{waiting ? `You can’t hear ${name(cur)} right now — your turn is next. ` : ''}Answers stay hidden until the moderator reveals the results.</span>
     </>);
   }
 
@@ -1066,15 +1077,15 @@ function ModFastMoney({ store, P, m, me, people, name, setM, again }: {
         <button className="btn" onClick={() => accept('')}>No answer</button>
       </Row>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'center' }}>
-        <span className="muted" style={{ fontSize: 12 }}>Survey of 200 · only you see this · tap to accept</span>
-        <Row>{sv.answers.map((x, i) => <button key={i} className="btn" style={{ minHeight: 30, fontSize: 13, opacity: 0.8 }} onClick={() => accept(x.a)}>{x.a} · {x.n}</button>)}</Row>
+        <span className="muted" style={{ fontSize: 12 }}>{rare ? 'Survey of 200 · rarest first, with points · only you see this · tap to accept' : 'Survey of 200 · only you see this · tap to accept'}</span>
+        <Row>{(rare ? [...sv.answers].reverse() : sv.answers).map((x, i) => <button key={i} className="btn" style={{ minHeight: 30, fontSize: 13, opacity: 0.8 }} onClick={() => accept(x.a)}>{x.a} · {rare ? `${x.n} said · ${rarePoints(x.a, sv)} pts` : x.n}</button>)}</Row>
       </div>
     </>) : <Good>All 5 answered</Good>}
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, fontSize: 14, minWidth: 280, textAlign: 'left' }}>
       {qs.map((q, i) => { const a = fmmAnswer(store, P, cur, i); return (
         <div key={i} onClick={() => !done && set({ [`q.${cur}`]: i })} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, cursor: done ? 'default' : 'pointer', fontWeight: i === qi && !done ? 700 : 400 }}>
           <span className="muted">{i + 1}. {q.q.length > 34 ? q.q.slice(0, 33) + '…' : q.q}</span>
-          <span>{a === null ? '' : a ? `${a} · ${autoPoints(a, q)}` : '—'}{a !== null && <button className="btn btn-ghost" title="Clear this answer" aria-label="Clear this answer" style={{ minHeight: 20, padding: '0 4px', fontSize: 12 }} onClick={(e) => { e.stopPropagation(); set({ [`a.${cur}.${i}`]: null, [`q.${cur}`]: i }); }}>×</button>}</span>
+          <span>{a === null ? '' : a ? `${a} · ${pointsFor(rare, a, q)}` : '—'}{a !== null && <button className="btn btn-ghost" title="Clear this answer" aria-label="Clear this answer" style={{ minHeight: 20, padding: '0 4px', fontSize: 12 }} onClick={(e) => { e.stopPropagation(); set({ [`a.${cur}.${i}`]: null, [`q.${cur}`]: i }); }}>×</button>}</span>
         </div>); })}
     </div>
     {(done || timeUp || endsAt) && <button className={done || timeUp ? 'btn btn-primary' : 'btn'} onClick={finishTurn}>{isLast ? 'Show the results' : `Next: ${name(pl[turn + 1])}`}</button>}
@@ -1115,12 +1126,12 @@ export function fmWinners(t: FmTable, guessers: string[]): string[] | null {
   const top = Math.max(...t.totals); return top > 0 ? guessers.filter((_, j) => t.totals[j] === top) : [];
 }
 
-function FmBoardView({ t, canEdit, onEdit }: { t: FmTable; canEdit: boolean; onEdit: (row: number, col: number, v: number) => void }) {
+function FmBoardView({ t, canEdit, onEdit, rare }: { t: FmTable; canEdit: boolean; onEdit: (row: number, col: number, v: number) => void; rare?: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
   const cell: React.CSSProperties = { background: '#000', color: '#fff', fontWeight: 800, minHeight: 46, display: 'flex', alignItems: 'center', padding: '4px 12px', fontSize: 20, lineHeight: 1.1, textAlign: 'left' };
   const cols = t.cols.map(() => 'minmax(0,1fr) 62px').join(' ');
   return (
-    <div style={{ width: '100%', maxWidth: 820, padding: 14, borderRadius: 6, border: '3px solid #0B1D4D', background: 'radial-gradient(ellipse at center, #2E62D0 0%, #1B3F98 55%, #102A6E 100%)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ width: '100%', maxWidth: 820, padding: 14, borderRadius: 6, border: `3px solid ${rare ? '#2A0E3D' : '#0B1D4D'}`, background: rare ? 'radial-gradient(ellipse at center, #1FA58C 0%, #156B6E 50%, #2A0E3D 100%)' : 'radial-gradient(ellipse at center, #2E62D0 0%, #1B3F98 55%, #102A6E 100%)', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ display: 'grid', gridTemplateColumns: cols, columnGap: 8 }}>
         {t.cols.map((c, j) => <span key={j} style={{ gridColumn: 'span 2', color: '#fff', fontWeight: 800, fontSize: 15, textAlign: 'left', letterSpacing: 0.5 }}>{c.toUpperCase()}</span>)}
       </div>

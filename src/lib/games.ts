@@ -5,7 +5,7 @@
 export type GameId =
   | 'imposter' | 'imposter-question' | 'tier-list' | 'fast-money' | 'blind-ranking' | 'auction-draft' | 'snake-draft'
   | 'most-likely-to' | 'red-green-flag' | 'higher-lower' | 'trivia' | 'thermostat' | 'thermostat-questions'
-  | 'name-3-in-5' | 'guess-the-sound' | 'tell-me-without' | 'guess-the-price' | 'family-feud' | 'fifth-grader' | 'fast-money-mod' | 'fifteen';
+  | 'name-3-in-5' | 'guess-the-sound' | 'tell-me-without' | 'guess-the-price' | 'family-feud' | 'fifth-grader' | 'fast-money-mod' | 'fifteen' | 'rare-air';
 
 export type Game = {
   id: GameId; code: string; name: string; line: string; min: 1 | 2 | 3; boardOnRecording: boolean;
@@ -25,6 +25,8 @@ export const GAMES: Game[] = [
     rules: { 2: 'One person asks all 5 questions; the other can’t hear, reads lips and types an answer. Answers, then points, are revealed at the end.', 3: 'One person asks all 5 questions; the other two can’t hear, read lips and type answers. Answers, then points, are revealed at the end — most points wins.' } },
   { id: 'fast-money-mod', code: 'G27', name: 'Fast Money', line: 'Five survey questions against the clock.', min: 2, boardOnRecording: true,
     rules: { 2: 'Whoever presses Play moderates: they read 5 survey questions and type (or tap) what the player says. 20 seconds, pass to come back to one. Answers stay hidden until the moderator reveals the results — 200 points wins.', 3: 'Whoever presses Play moderates: they read 5 survey questions and type (or tap) each answer said out loud. Player 1 gets 20 seconds; player 2 can’t hear player 1 and gets 25 seconds, and a repeat answer means try again. The moderator reveals the results question by question — most points wins.' } },
+  { id: 'rare-air', code: 'G29', name: 'Rare Air', line: 'Five survey questions — the rarest answer wins.', min: 2, boardOnRecording: true,
+    rules: { 2: 'Like Fast Money, but backwards: whoever presses Play moderates, reads 5 survey questions and types (or taps) what the player says. An answer has to be on the survey board, and the fewer people gave it, the more it scores (most common 10, rarest 100). Off the board scores 0. Hit 300 to win.', 3: 'Like Fast Money, but backwards: whoever presses Play moderates and types (or taps) each answer said out loud. An answer has to be on the survey board, and the fewer people gave it, the more it scores (most common 10, rarest 100); off the board scores 0. Player 2 can’t hear player 1. The moderator reveals the results — most points wins.' } },
   { id: 'fifteen', code: 'G28', name: '$15', line: 'Fifteen bucks to pull it off. Spend wisely.', min: 1, boardOnRecording: true,
     rules: { 1: 'Pick one item from each category ($1–$5 each) to pull off the goal without going over $15.', 2: 'Take turns picking one item from each category ($1–$5 each) without going over $15. The table is shared: once one of you picks an item, it’s gone. Vote on who pulled it off.', 3: 'Whoever presses Play moderates: they pick the goal and can tap picks said out loud. The other two take turns picking one item from each category ($1–$5 each) within $15; once an item is picked it’s gone. Vote on who pulled it off.' } },
   { id: 'blind-ranking', code: 'G4', name: 'Blind ranking', line: 'Tier it S to F without seeing what’s next.', min: 1, boardOnRecording: true,
