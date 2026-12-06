@@ -6,7 +6,7 @@ import { GAMES, rulesFor, type GameId } from '@/lib/games';
 import * as C from '@/lib/gameContent';
 import { autoPoints, matchAnswer, newFastMoneyRound, norm, simulateSurvey, SURVEYS, type Survey } from '@/lib/fastMoney';
 import { isRight, newBoard, type Q5 } from '@/lib/fifthGrader';
-import { BUDGET15, cheapest, GOALS15, type Goal15 } from '@/lib/fifteen';
+import { BUDGET15, cheapest, GOALS15, type Category15, type Goal15 } from '@/lib/fifteen';
 
 /**
  * Every game board (G1–G24). State lives in the shared store under `g.<round>.` so all three browsers see the same
@@ -138,6 +138,14 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
   }
 }
 
+/** "Build your own": the host types a theme and /api/generate writes the options (they can edit them after). */
+async function generate<T>(kind: 'auction' | 'fifteen', theme: string): Promise<T> {
+  const r = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, theme }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? 'Couldn’t generate options');
+  return j as T;
+}
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const TIERS = ['S', 'A', 'B', 'C', 'D', 'F'];
 const TIER_COLORS = ['#FF7F7F', '#FFBF7F', '#FFDF7F', '#BFFF7F', '#7FBFFF', '#BF7FBF'];
@@ -190,7 +198,7 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
     case 'imposter': {
       const t = tally('vote'); if (m.phase === 'reveal') winners = impWin();
       body = (<>
-        {m.phase !== 'reveal' && (m.imp === me ? <Secret>You’re the imposter. Category: {m.cat}</Secret> : <Secret>Word: {m.word}</Secret>)}
+        {m.phase !== 'reveal' && (m.imp === me ? <Secret>You’re the imposter. Category: {m.cat}{C.IMPOSTER_HINTS[m.word] ? <> · Hint: {C.IMPOSTER_HINTS[m.word]}</> : null}</Secret> : <Secret>Word: {m.word}</Secret>)}
         <Big>Category: {m.cat}</Big>
         {m.phase === 'clues' && (<><button className="btn btn-primary" onClick={() => setM({ phase: 'vote' })}>Start voting</button></>)}
         {m.phase === 'vote' && (<><span>Who’s the imposter? ({voted('vote')}/{who.length})</span>{VotePeople({ k: "vote",})}<button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button></>)}
@@ -629,6 +637,13 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
   const [to, setTo] = useState<string | null>(null); // who the moderator is selling to
   const [price, setPrice] = useState('');
   const [custom, setCustom] = useState<{ cat: string; items: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const gen = async () => {
+    if (!custom || !custom.cat.trim() || custom.cat.trim() === 'Build a') { setErr('Type what they’re building first'); return; }
+    setBusy(true); setErr('');
+    try { const { items } = await generate<{ items: string[] }>('auction', custom.cat.trim()); setCustom((c) => c && { ...c, items: items.join(', ') }); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
   const everyone = people.map((p) => p.identity);
   const mod = auctionMod(m, everyone); const amMod = mod === me;
   const who = auctionBidders(m, everyone); const bidPeople = people.filter((p) => who.includes(p.identity));
@@ -710,7 +725,8 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
             setErr(''); setM({ cat: custom.cat.trim(), pool: C.shuffle(items) }); setCustom(null); }}
             style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center', width: '100%', maxWidth: 520 }}>
             <input className="input" placeholder="Build a…" value={custom.cat} onChange={(e) => setCustom({ ...custom, cat: e.target.value })} style={{ width: '100%' }} />
-            <textarea className="input" placeholder="Items, separated by commas" value={custom.items} onChange={(e) => setCustom({ ...custom, items: e.target.value })} rows={3} style={{ width: '100%' }} />
+            <button type="button" className="btn" disabled={busy} onClick={gen}>{busy ? 'Generating…' : custom.items.trim() ? '✨ Generate again' : '✨ Generate items'}</button>
+            <textarea className="input" placeholder="Items, separated by commas — generate them or type your own, then edit" value={custom.items} onChange={(e) => setCustom({ ...custom, items: e.target.value })} rows={4} style={{ width: '100%' }} />
             <button className="btn btn-primary">Use this</button>
           </form>)}
         {err && cur == null && <span style={{ color: 'var(--rec)', fontSize: 13 }}>{err}</span>}
@@ -821,6 +837,23 @@ function Fifteen({ store, P, m, me, people, name, setM, again }: {
   };
   const votes = store.under<string>(P + 'vote.');
   const tally: Record<string, number> = {}; for (const v of Object.values(votes)) tally[v] = (tally[v] ?? 0) + 1;
+  // Build your own goal: type it, generate 5 categories × 5 options ($1–$5), edit anything, then use it.
+  const blank = (): Goal15 => ({ goal: '', cats: Array.from({ length: 5 }, () => ({ name: '', items: ['', '', '', '', ''] })) });
+  const [own, setOwn] = useState<Goal15 | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const gen = async () => {
+    if (!own?.goal.trim()) { setErr('Type the goal first'); return; }
+    setBusy(true); setErr('');
+    try { const { cats } = await generate<{ cats: Category15[] }>('fifteen', own.goal.trim()); setOwn((o) => o && { ...o, cats }); }
+    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  const useOwn = () => {
+    if (!own) return;
+    const cats = own.cats.map((c) => ({ name: c.name.trim(), items: c.items.map((x) => x.trim()) })).filter((c) => c.name && c.items.every(Boolean));
+    if (!own.goal.trim() || cats.length < 3) { setErr('Give it a goal and at least 3 full categories (a name and all 5 options)'); return; }
+    setM({ g15: { goal: own.goal.trim().replace(/^\$?15\s*(to\s+)?/i, '').replace(/^./, (ch) => ch.toUpperCase()), cats } }); setOwn(null); setErr('');
+  };
+  const editCat = (ci: number, patch: Partial<Category15>) => setOwn((o) => o && { ...o, cats: o.cats.map((c, k) => (k === ci ? { ...c, ...patch } : c)) });
 
   return (<>
     <Big>${BUDGET15} to {f.g.goal.charAt(0).toLowerCase() + f.g.goal.slice(1)}</Big>
@@ -828,7 +861,29 @@ function Fifteen({ store, P, m, me, people, name, setM, again }: {
     {runs && nothingPicked && (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
         <span style={{ fontSize: 14 }}>Pick the goal</span>
-        <Row>{GOALS15.map((g) => <button key={g.goal} className="btn" aria-pressed={f.g.goal === g.goal} style={{ minHeight: 30, fontSize: 13, background: f.g.goal === g.goal ? 'var(--accent)' : undefined, color: f.g.goal === g.goal ? 'var(--bg)' : undefined }} onClick={() => setM({ g15: g })}>{g.goal}</button>)}</Row>
+        <Row>{GOALS15.map((g) => <button key={g.goal} className="btn" aria-pressed={f.g.goal === g.goal} style={{ minHeight: 30, fontSize: 13, background: f.g.goal === g.goal ? 'var(--accent)' : undefined, color: f.g.goal === g.goal ? 'var(--bg)' : undefined }} onClick={() => { setOwn(null); setM({ g15: g }); }}>{g.goal}</button>)}
+          <button className="btn" style={{ minHeight: 30, fontSize: 13 }} onClick={() => { setErr(''); setOwn(own ? null : blank()); }}>Your own…</button></Row>
+        {own && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', width: '100%', padding: 12, borderRadius: 12, background: 'var(--panel-2)' }}>
+            <div style={{ display: 'flex', gap: 8, width: '100%', maxWidth: 620 }}>
+              <span style={{ alignSelf: 'center', fontWeight: 700 }}>$15 to</span>
+              <input className="input" placeholder="e.g. survive a family reunion" value={own.goal} onChange={(e) => setOwn({ ...own, goal: e.target.value })} style={{ flex: 1 }} />
+              <button type="button" className="btn" disabled={busy} onClick={gen}>{busy ? 'Generating…' : own.cats.some((c) => c.name) ? '✨ Generate again' : '✨ Generate'}</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6, width: '100%' }}>
+              {own.cats.map((c, ci) => (
+                <div key={ci} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <input className="input" placeholder={`Category ${ci + 1}`} value={c.name} onChange={(e) => editCat(ci, { name: e.target.value })} style={{ fontWeight: 700, minHeight: 32, fontSize: 13 }} />
+                  {c.items.map((it, ii) => (
+                    <div key={ii} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                      <span style={{ color: 'var(--good)', fontWeight: 700, fontSize: 12, width: 18 }}>${ii + 1}</span>
+                      <input className="input" value={it} onChange={(e) => editCat(ci, { items: c.items.map((x, k) => (k === ii ? e.target.value : x)) })} style={{ minHeight: 28, fontSize: 12, padding: '2px 6px', flex: 1, minWidth: 0 }} />
+                    </div>))}
+                </div>))}
+            </div>
+            <button className="btn btn-primary" onClick={useOwn}>Use this</button>
+          </div>)}
+        {err && <span style={{ color: 'var(--rec)', fontSize: 13 }}>{err}</span>}
       </div>)}
     {!f.done && f.players.includes(me) && (
       <div style={{ display: 'flex', gap: 24, alignItems: 'baseline', justifyContent: 'center' }}>

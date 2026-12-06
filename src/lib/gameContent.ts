@@ -14,6 +14,18 @@ export const IMPOSTER: Record<string, string[]> = {
   'Apps': ['Instagram', 'Uber', 'Spotify', 'Venmo', 'Google Maps', 'WhatsApp', 'Duolingo', 'TikTok'],
 };
 
+/** Imposter: a hint word for the imposter — related to the secret word, vague enough that it doesn't give it away. */
+export const IMPOSTER_HINTS: Record<string, string> = {
+  'McDonald’s': 'Clown', 'Chipotle': 'Bowl', 'Chick-fil-A': 'Sunday', 'In-N-Out': 'Secret menu', 'Taco Bell': 'Late night', 'Five Guys': 'Peanuts', 'Popeyes': 'Louisiana', 'Wingstop': 'Flavors',
+  'Basketball': 'Hoop', 'Golf': 'Quiet', 'Tennis': 'Love', 'Boxing': 'Gloves', 'Soccer': 'World Cup', 'Cricket': 'Bat', 'Surfing': 'Waves', 'Bowling': 'Shoes',
+  'Airport': 'Delay', 'Gym': 'Sweat', 'Hospital': 'Waiting', 'Casino': 'Chips', 'Library': 'Quiet', 'Wedding': 'Dress', 'Beach': 'Sand', 'Mosque': 'Shoes off',
+  'Dentist': 'Drill', 'Pilot': 'Uniform', 'Barber': 'Mirror', 'Lawyer': 'Suit', 'Chef': 'Hat', 'Uber driver': 'Rating', 'Teacher': 'Summer off', 'Plumber': 'Pipes',
+  'Titanic': 'Ice', 'The Dark Knight': 'Joker', 'Inception': 'Dreams', 'Toy Story': 'Cowboy', 'Jaws': 'Beach', 'Rocky': 'Stairs', 'Frozen': 'Sisters', 'Home Alone': 'Christmas',
+  'Microwave': 'Popcorn', 'Toothbrush': 'Morning', 'Couch': 'Nap', 'Ceiling fan': 'Summer', 'Remote': 'Lost', 'Mirror': 'Bathroom', 'Pillow': 'Soft', 'Fridge': 'Cold',
+  'Penguin': 'Tuxedo', 'Giraffe': 'Tall', 'Octopus': 'Ink', 'Kangaroo': 'Australia', 'Owl': 'Night', 'Shark': 'Teeth', 'Raccoon': 'Trash', 'Camel': 'Desert',
+  'Instagram': 'Filter', 'Uber': 'Surge', 'Spotify': 'Playlist', 'Venmo': 'Emoji', 'Google Maps': 'Traffic', 'WhatsApp': 'Group chat', 'Duolingo': 'Streak', 'TikTok': 'Dance',
+};
+
 /** [everyone's question, imposter's question] — answers should overlap enough to bluff. */
 /**
  * Imposter question pairs: [real question, imposter's question]. Both take the same kind of answer, so the imposter's

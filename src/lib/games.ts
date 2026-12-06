@@ -16,7 +16,7 @@ export type Game = {
 
 export const GAMES: Game[] = [
   { id: 'imposter', code: 'G1', name: 'Imposter', line: 'Find who doesn’t know the word.', min: 3, boardOnRecording: false,
-    rules: { 3: 'Two get the secret word, the imposter gets only the category; one-word clues for 3 rounds, then vote.' } },
+    rules: { 3: 'Two get the secret word; the imposter gets only the category and one hint word to start from. One-word clues for 3 rounds, then vote.' } },
   { id: 'imposter-question', code: 'G16', name: 'Imposter question', line: 'Spot who got a different question.', min: 3, boardOnRecording: true,
     rules: { 3: 'Everyone answers a question privately; the imposter got a different one. Reveal your answers one by one out loud, then one player reads the real question, then vote.' } },
   { id: 'tier-list', code: 'G2', name: 'Tier list', line: 'Rank anything from S to F.', min: 1, boardOnRecording: true,

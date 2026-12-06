@@ -6,7 +6,7 @@ import { COOKIE, ROOM_COOKIE, authEnabled, readCookie, readRoomCookie, roomKey }
  * is enough on its own for that one room — guests never see the passcode. Room APIs re-check the room themselves.
  */
 const ROOM_PAGE = /^\/(green-room|studio|companion)\/([a-zA-Z0-9_-]+)/;
-const ROOM_API = /^\/api\/(livekit-token|upload-url|session|topics|invite|sfx|agenda|image|companion|analytics)/;
+const ROOM_API = /^\/api\/(livekit-token|upload-url|session|topics|invite|sfx|agenda|image|companion|analytics|generate)/;
 
 export async function middleware(req: NextRequest) {
   if (!authEnabled()) return NextResponse.next();
