@@ -13,6 +13,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1175.0",
     "@livekit/track-processors": "^0.8.3",
     "@mediapipe/tasks-vision": "^1.2.3",
+    "@vercel/oidc": "^5.0.1",
     "livekit-client": "^2.25.0",
     "livekit-server-sdk": "^2.20.1",
     "next": "^15.5.29",
