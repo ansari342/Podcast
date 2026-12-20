@@ -116,10 +116,10 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
     }
     case 'trivia': return { title: game.name, big: m.q, lines: rev ? [m.a] : [] };
     case 'guess-who-what': {
-      const sec = s.under<string>(P + 's.'); const order = ((m.order ?? []) as string[]).filter((id) => sec[id]);
-      const t = s.get<number>(P + 'turn') ?? -1; const cur = order[t];
-      if (t < 0 || !cur) return { title: game.name, big: t < 0 ? 'Everyone’s picking a secret' : 'All guessed', lines: [] };
-      return { title: game.name, big: s.get(P + `rev.${t}`) ? `${name(cur)}’s was: ${sec[cur]}` : `Guess ${name(cur)}’s person or thing`, lines: ['Ask yes or no questions'] };
+      const sec = s.under<string>(P + 's.'); const queue = s.get<string[]>(P + 'queue') ?? null;
+      const t = s.get<number>(P + 'turn') ?? 0; const cur = queue?.[t];
+      if (!queue || !cur) return { title: game.name, big: !queue ? 'Everyone’s picking a secret' : 'All guessed', lines: [] };
+      return { title: game.name, big: s.get(P + `rev.${cur}`) ? `${name(cur)}’s was: ${sec[cur]}` : `Guess ${name(cur)}’s person or thing`, lines: ['Ask yes or no questions'] };
     }
     case 'blind-ranking': {
       const shown = s.get<number>(P + 'shown') ?? 0;
@@ -394,22 +394,26 @@ export function GameBoard({ store, me, people, isHost }: { store: SharedStore; m
     }
     case 'guess-who-what': {
       // G30: everyone types a secret person or thing; then, one at a time, the others ask yes/no questions out loud to guess it.
+      // The turn order is frozen when guessing starts (queue), and reveals are kept per person, so someone leaving or
+      // typing late can't shift whose secret is shown.
       const sec = under('s.'); const order = ((m.order ?? []) as string[]).filter((id) => who.includes(id));
       const ready = order.filter((id) => sec[id]);
-      const t = get<number>('turn') ?? -1; const cur = ready[t]; const rev = !!get(`rev.${t}`);
-      body = t < 0 ? (<>
+      const queue = get<string[]>('queue') ?? null;
+      const t = get<number>('turn') ?? 0; const cur = queue?.[t]; const rev = !!(cur && get(`rev.${cur}`));
+      const gone = !!cur && !who.includes(cur);
+      body = !queue ? (<>
         <Big>Think of a person or a thing</Big>
         <span className="muted">Type it in secret — the others will ask yes or no questions to guess it.</span>
         {Answer({ k: 's', placeholder: 'A person or a thing' })}
         <span className="muted" style={{ fontSize: 13 }}>{people.map((p) => `${p.isLocal ? 'You' : p.name} ${sec[p.identity] ? '✓' : '…'}`).join(' · ')}</span>
-        <button className="btn btn-primary" disabled={ready.length < 1} onClick={() => set({ turn: 0 })}>{ready.length >= who.length ? 'Start guessing' : `Start with ${ready.length}/${who.length} in`}</button>
+        <button className="btn btn-primary" disabled={ready.length < 1} onClick={() => set({ queue: ready, turn: 0 })}>{ready.length >= who.length ? 'Start guessing' : `Start with ${ready.length}/${who.length} in`}</button>
       </>) : !cur ? (<><Good>Everyone’s been guessed</Good>{Again}</>) : (<>
-        <span className="muted">{t + 1} of {ready.length}</span>
+        <span className="muted">{t + 1} of {queue.length}{gone ? ` · ${name(cur)} left` : ''}</span>
         {cur === me ? <><Big>Your turn to be guessed</Big>{!rev && <Secret>{sec[cur]}</Secret>}<span className="muted">Answer their questions with yes or no.</span></>
           : <Big>Guess {name(cur)}’s person or thing</Big>}
         {!rev && cur !== me && <span className="muted">Ask yes or no questions out loud.</span>}
-        {rev ? <Good>{name(cur)}’s was: {sec[cur]}</Good> : <button className="btn" onClick={() => set({ [`rev.${t}`]: true })}>Reveal</button>}
-        {rev && <button className="btn btn-primary" onClick={() => set({ turn: t + 1 })}>{t + 1 < ready.length ? `Next: ${name(ready[t + 1])}` : 'Done'}</button>}
+        {rev ? <Good>{name(cur)}’s was: {sec[cur]}</Good> : <button className="btn" onClick={() => set({ [`rev.${cur}`]: true })}>Reveal</button>}
+        {(rev || gone) && <button className="btn btn-primary" onClick={() => set({ turn: t + 1 })}>{t + 1 < queue.length ? `Next: ${name(queue[t + 1])}` : 'Done'}</button>}
       </>); break;
     }
     case 'guess-the-sound': {
