@@ -5,7 +5,7 @@
 export type GameId =
   | 'imposter' | 'imposter-question' | 'tier-list' | 'fast-money' | 'blind-ranking' | 'auction-draft' | 'snake-draft'
   | 'most-likely-to' | 'red-green-flag' | 'higher-lower' | 'trivia' | 'thermostat' | 'thermostat-questions'
-  | 'name-3-in-5' | 'guess-the-sound' | 'tell-me-without' | 'guess-the-price' | 'family-feud' | 'fifth-grader' | 'fast-money-mod' | 'fifteen' | 'rare-air';
+  | 'name-3-in-5' | 'guess-the-sound' | 'tell-me-without' | 'guess-the-price' | 'family-feud' | 'fifth-grader' | 'fast-money-mod' | 'fifteen' | 'rare-air' | 'guess-who-what';
 
 export type Game = {
   id: GameId; code: string; name: string; line: string; min: 1 | 2 | 3; boardOnRecording: boolean;
@@ -53,6 +53,8 @@ export const GAMES: Game[] = [
     rules: { 2: 'One holds a secret number 1–10; the other asks questions, then guesses.', 3: 'One holds the number; the other two take turns asking and race to guess.' } },
   { id: 'name-3-in-5', code: 'G20', name: 'Name 3 in 5', line: 'Name three things in five seconds.', min: 1, boardOnRecording: true,
     rules: { 1: 'Beat the clock.', 2: 'Take turns; the other judges.', 3: 'Take turns; the others judge.' } },
+  { id: 'guess-who-what', code: 'G30', name: 'Guess Who or What', line: 'Type a secret person or thing. They ask, you answer yes or no.', min: 2, boardOnRecording: true,
+    rules: { 2: 'Each of you types a secret person or thing. Then take turns: the other asks yes or no questions out loud until they guess it, then reveal.', 3: 'Everyone types a secret person or thing. One at a time, the other two ask yes or no questions out loud to guess it, then reveal and move on.' } },
   { id: 'guess-the-sound', code: 'G21', name: 'Guess the Sound', line: 'Guess the sound in three seconds.', min: 2, boardOnRecording: true, routing: 'hide-video-from-guessers',
     rules: { 2: 'One makes a sound off camera; the other guesses in 3 s.', 3: 'One makes the sound; the other two race.' } },
   { id: 'tell-me-without', code: 'G22', name: 'Tell Me Without Telling Me', line: 'Describe a word under a twist rule.', min: 2, boardOnRecording: true,
