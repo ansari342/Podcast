@@ -1,0 +1,750 @@
+{
+ "_comment": "Vertical Shorts cut from Episode 2 (ranked by virality). Times are on the part-2 episode-video clock. Render: tools/venv/bin/python edit/shorts.py [id ...] Each opens on the person asking the question, then jumps into the clip.",
+ "shorts": [
+  {
+   "id": "1-eleven-kids",
+   "title": "He wants 11 KIDS?!",
+   "ranges": [
+    [
+     715.79,
+     718.1,
+     "exact"
+    ],
+    [
+     733.0,
+     741.5
+    ],
+    [
+     741.5,
+     742.45,
+     "exact"
+    ],
+    [
+     755.5,
+     770.6
+    ],
+    [
+     779.5,
+     805.0
+    ],
+    [
+     810.6,
+     817.7
+    ]
+   ],
+   "mute": [
+    {
+     "who": "ahmad",
+     "from": 715.0,
+     "to": 718.3
+    },
+    {
+     "who": "omar",
+     "from": 715.0,
+     "to": 718.3
+    }
+   ]
+  },
+  {
+   "id": "2-shopkeeper",
+   "title": "His WORST job is his DREAM job?!",
+   "ranges": [
+    [
+     1078.0,
+     1088.3
+    ],
+    [
+     1103.6,
+     1107.1,
+     "exact"
+    ],
+    [
+     1114.3,
+     1151.9
+    ],
+    [
+     1410.6,
+     1412.0,
+     "exact"
+    ],
+    [
+     1412.0,
+     1416.7
+    ],
+    [
+     1416.7,
+     1435.4
+    ]
+   ],
+   "mute": [
+    {
+     "who": "omar",
+     "from": 1412.8,
+     "to": 1414.5,
+     "why": "Omar's 'what the heck' sits on Ahsan's 'what was your question?'"
+    },
+    {
+     "who": "omar",
+     "from": 1430.25,
+     "to": 1431.75,
+     "why": "lets Ahmad's punchline land clean"
+    },
+    {
+     "who": "omar",
+     "from": 1433.0,
+     "to": 1433.58,
+     "why": "'yeah' on top of 'actually good'"
+    }
+   ],
+   "graphics": [
+    {
+     "from": 1410.6,
+     "to": 1418.5,
+     "text": "Omar was the imposter!",
+     "style": "imposter",
+     "y": 1720
+    }
+   ],
+   "unmute": [
+    {
+     "who": "ahsan",
+     "from": 1413.0,
+     "to": 1414.1,
+     "why": "Ahsan's 'what was your question?' sets up the reveal"
+    }
+   ],
+   "gain": [
+    {
+     "who": "ahmad",
+     "from": 1079.8,
+     "to": 1084.2,
+     "db": 4.0,
+     "why": "his answer sat ~4 dB under the others"
+    }
+   ]
+  },
+  {
+   "id": "3-mr-krabs",
+   "title": "Mr. Krabs is husband material",
+   "ranges": [
+    [
+     369.77,
+     373.2,
+     "exact"
+    ],
+    [
+     411.3,
+     424.6
+    ],
+    [
+     425.4,
+     459.0
+    ]
+   ],
+   "mute": [
+    {
+     "who": "ahmad",
+     "from": 369.0,
+     "to": 373.4
+    },
+    {
+     "who": "omar",
+     "from": 369.0,
+     "to": 373.4
+    }
+   ]
+  },
+  {
+   "id": "4-lip-reading",
+   "title": "Lip reading gone wrong (again)",
+   "context": {
+    "text": "He's asking a question. They can't hear him.",
+    "seconds": 4.0
+   },
+   "ranges": [
+    [
+     2494.4,
+     2520.3
+    ],
+    [
+     2543.3,
+     2559.8
+    ],
+    [
+     2621.2,
+     2638.8
+    ]
+   ]
+  },
+  {
+   "id": "1b-eleven-kids-answers",
+   "title": "He wants 11 KIDS?!",
+   "ranges": [
+    [
+     706.85,
+     708.0,
+     "exact"
+    ],
+    [
+     710.75,
+     712.55,
+     "exact"
+    ],
+    [
+     713.5,
+     714.75,
+     "exact"
+    ],
+    [
+     715.79,
+     718.1,
+     "exact"
+    ],
+    [
+     733.0,
+     741.5
+    ],
+    [
+     741.5,
+     742.45,
+     "exact"
+    ],
+    [
+     755.5,
+     770.6
+    ],
+    [
+     779.5,
+     805.0
+    ],
+    [
+     810.6,
+     817.7
+    ]
+   ],
+   "mute": [
+    {
+     "who": "ahmad",
+     "from": 715.0,
+     "to": 718.3
+    },
+    {
+     "who": "omar",
+     "from": 715.0,
+     "to": 718.3
+    },
+    {
+     "who": "omar",
+     "from": 710.6,
+     "to": 712.65,
+     "why": "'What the heck?' on top of Ahmad's 'I said three'"
+    },
+    {
+     "who": "ahsan",
+     "from": 712.6,
+     "to": 714.8,
+     "why": "keep Omar's answer clean"
+    }
+   ]
+  },
+  {
+   "id": "3b-mr-krabs-answers",
+   "title": "Mr. Krabs is husband material",
+   "ranges": [
+    [
+     343.45,
+     345.1,
+     "exact"
+    ],
+    [
+     352.0,
+     354.85,
+     "exact"
+    ],
+    [
+     357.85,
+     360.1,
+     "exact"
+    ],
+    [
+     369.77,
+     373.2,
+     "exact"
+    ],
+    [
+     411.3,
+     424.6
+    ],
+    [
+     425.4,
+     458.0
+    ]
+   ],
+   "mute": [
+    {
+     "who": "ahmad",
+     "from": 369.0,
+     "to": 373.4
+    },
+    {
+     "who": "omar",
+     "from": 369.0,
+     "to": 373.4
+    },
+    {
+     "who": "ahmad",
+     "from": 357.4,
+     "to": 360.2,
+     "why": "keep Omar's answer clean"
+    },
+    {
+     "who": "ahsan",
+     "from": 357.6,
+     "to": 360.2,
+     "why": "keep Omar's answer clean"
+    },
+    {
+     "who": "ahmad",
+     "from": 343.3,
+     "to": 345.2,
+     "why": "keep Ahsan's answer clean"
+    }
+   ]
+  },
+  {
+   "id": "4b-lip-reading-answers",
+   "title": "Lip reading gone WRONG",
+   "context": {
+    "text": "He's asking a question. They can't hear him.",
+    "seconds": 4.0
+   },
+   "ranges": [
+    [
+     2494.4,
+     2511.4
+    ],
+    [
+     2511.55,
+     2514.3,
+     "exact",
+     {
+      "only": [
+       "ahsan"
+      ]
+     }
+    ],
+    [
+     2515.4,
+     2516.35,
+     "exact",
+     {
+      "only": [
+       "ahsan"
+      ]
+     }
+    ],
+    [
+     2515.85,
+     2520.3,
+     "exact",
+     {
+      "only": [
+       "ahmad"
+      ]
+     }
+    ],
+    [
+     2543.3,
+     2560.3
+    ],
+    [
+     2562.35,
+     2567.75
+    ],
+    [
+     2568.5,
+     2570.7,
+     "exact",
+     {
+      "only": [
+       "ahmad"
+      ]
+     }
+    ],
+    [
+     2573.05,
+     2576.35
+    ],
+    [
+     2576.7,
+     2579.9,
+     "exact",
+     {
+      "only": [
+       "ahmad"
+      ]
+     }
+    ],
+    [
+     2578.4,
+     2580.25,
+     "exact",
+     {
+      "only": [
+       "ahsan"
+      ]
+     }
+    ],
+    [
+     2581.55,
+     2584.25,
+     "exact",
+     {
+      "only": [
+       "ahmad"
+      ]
+     }
+    ],
+    [
+     2584.8,
+     2586.15,
+     "exact",
+     {
+      "only": [
+       "ahmad"
+      ]
+     }
+    ],
+    [
+     2586.75,
+     2587.6,
+     "exact",
+     {
+      "only": [
+       "ahmad"
+      ]
+     }
+    ],
+    [
+     2589.25,
+     2594.25,
+     "exact",
+     {
+      "only": [
+       "ahsan"
+      ]
+     }
+    ],
+    [
+     2603.2,
+     2605.6,
+     "exact",
+     {
+      "only": [
+       "ahsan"
+      ]
+     }
+    ]
+   ],
+   "mute": [],
+   "gain": [
+    {
+     "who": "ahmad",
+     "from": 2519.45,
+     "to": 2520.3,
+     "db": 14.0,
+     "why": "his whispered 'Two'"
+    }
+   ],
+   "graphics": [
+    {
+     "type": "board",
+     "from": 2494.4,
+     "to": 2515.5,
+     "rows": [
+      [
+       "Reason to call in sick",
+       "",
+       ""
+      ],
+      [
+       null,
+       "",
+       ""
+      ],
+      [
+       null,
+       "",
+       ""
+      ]
+     ],
+     "current": 0,
+     "h": 800,
+     "width": 700,
+     "y": 640,
+     "title": "FAST MONEY \u00b7 NO SOUND",
+     "title_style": "outline_dark"
+    },
+    {
+     "type": "board",
+     "from": 2515.5,
+     "to": 2519.6,
+     "rows": [
+      [
+       "Reason to call in sick",
+       "Beagle",
+       ""
+      ],
+      [
+       null,
+       "",
+       ""
+      ],
+      [
+       null,
+       "",
+       ""
+      ]
+     ],
+     "current": 0,
+     "h": 800,
+     "width": 700,
+     "y": 640,
+     "title": "FAST MONEY \u00b7 NO SOUND",
+     "title_style": "outline_dark"
+    },
+    {
+     "type": "board",
+     "from": 2519.6,
+     "to": 2543.3,
+     "rows": [
+      [
+       "Reason to call in sick",
+       "Beagle",
+       "2"
+      ],
+      [
+       null,
+       "",
+       ""
+      ],
+      [
+       null,
+       "",
+       ""
+      ]
+     ],
+     "current": 0,
+     "h": 800,
+     "width": 700,
+     "y": 640,
+     "title": "FAST MONEY \u00b7 NO SOUND",
+     "title_style": "outline_dark"
+    },
+    {
+     "type": "board",
+     "from": 2543.3,
+     "to": 2554.95,
+     "rows": [
+      [
+       "Reason to call in sick",
+       "Beagle",
+       "2"
+      ],
+      [
+       "Seen at a birthday party",
+       "",
+       ""
+      ],
+      [
+       null,
+       "",
+       ""
+      ]
+     ],
+     "current": 1,
+     "h": 800,
+     "width": 700,
+     "y": 640,
+     "title": "FAST MONEY \u00b7 NO SOUND",
+     "title_style": "outline_dark"
+    },
+    {
+     "type": "board",
+     "from": 2554.95,
+     "to": 2559.3,
+     "rows": [
+      [
+       "Reason to call in sick",
+       "Beagle",
+       "2"
+      ],
+      [
+       "Seen at a birthday party",
+       "Grab your keys",
+       ""
+      ],
+      [
+       null,
+       "",
+       ""
+      ]
+     ],
+     "current": 1,
+     "h": 800,
+     "width": 700,
+     "y": 640,
+     "title": "FAST MONEY \u00b7 NO SOUND",
+     "title_style": "outline_dark"
+    },
+    {
+     "type": "board",
+     "from": 2559.3,
+     "to": 2564.4,
+     "rows": [
+      [
+       "Reason to call in sick",
+       "Beagle",
+       "2"
+      ],
+      [
+       "Seen at a birthday party",
+       "Grab your keys",
+       "2"
+      ],
+      [
+       null,
+       "",
+       ""
+      ]
+     ],
+     "current": 1,
+     "h": 800,
+     "width": 700,
+     "y": 640,
+     "title": "FAST MONEY \u00b7 NO SOUND",
+     "title_style": "outline_dark"
+    },
+    {
+     "type": "board",
+     "from": 2564.4,
+     "to": 2586.95,
+     "rows": [
+      [
+       "Reason to call in sick",
+       "Beagle",
+       "2"
+      ],
+      [
+       "Seen at a birthday party",
+       "Grab your keys",
+       "2"
+      ],
+      [
+       "Right after waking up",
+       "",
+       ""
+      ]
+     ],
+     "current": 2,
+     "h": 800,
+     "width": 700,
+     "y": 640,
+     "title": "FAST MONEY \u00b7 NO SOUND",
+     "title_style": "outline_dark"
+    },
+    {
+     "type": "board",
+     "from": 2586.95,
+     "to": 2604.45,
+     "rows": [
+      [
+       "Reason to call in sick",
+       "Beagle",
+       "2"
+      ],
+      [
+       "Seen at a birthday party",
+       "Grab your keys",
+       "2"
+      ],
+      [
+       "Right after waking up",
+       "",
+       "Close"
+      ]
+     ],
+     "current": 2,
+     "h": 800,
+     "width": 700,
+     "y": 640,
+     "title": "FAST MONEY \u00b7 NO SOUND",
+     "title_style": "outline_dark"
+    },
+    {
+     "type": "board",
+     "from": 2604.45,
+     "to": 2606.5,
+     "rows": [
+      [
+       "Reason to call in sick",
+       "Beagle",
+       "2"
+      ],
+      [
+       "Seen at a birthday party",
+       "Grab your keys",
+       "2"
+      ],
+      [
+       "Right after waking up",
+       "Heavy",
+       "Close"
+      ]
+     ],
+     "current": 2,
+     "h": 800,
+     "width": 700,
+     "y": 640,
+     "title": "FAST MONEY \u00b7 NO SOUND",
+     "title_style": "outline_dark"
+    }
+   ]
+  }
+ ],
+ "caption_fixes": {
+  "Ahmed": "Ahmad",
+  "Asin": "Ahsan",
+  "Aston": "Ahsan",
+  "Asan": "Ahsan",
+  "Ammar": "Omar",
+  "Omla": "Omar",
+  "rodman": "roadman",
+  "Rodman": "roadman",
+  "puster,": "imposter,",
+  "buster.": "imposter.",
+  "chicky": "tricky",
+  "karate": "Karachi",
+  "Elias": "Ilyas",
+  "Ilyas,": "Ilyas,",
+  "pakistani": "Pakistani",
+  "pakistan": "Pakistan",
+  "pakistanian": "Pakistani",
+  "i": "I",
+  "i'm": "I'm",
+  "i'll": "I'll",
+  "uk": "UK",
+  "san": "San",
+  "fran": "Fran",
+  "Amar": "Omar",
+  "Essen": "Ahsan",
+  "Esten": "Ahsan",
+  "Assen": "Ahsan",
+  "assen": "Ahsan",
+  "Idias": "Ilyas",
+  "Idias,": "Ilyas,",
+  "Bucksdale?": "Karachi?",
+  "Krabs.": "Krabs.",
+  "crabs": "Krabs"
+ }
+}

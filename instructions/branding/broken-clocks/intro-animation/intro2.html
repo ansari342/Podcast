@@ -1,0 +1,142 @@
+<!doctype html>
+<!--
+  Broken Clocks — 5-second animated intro, v2 (real walk cycle, synced to the Mawlaya trap remix from 1:51.98).
+  Open with #t=<seconds> to see one frame, e.g. intro.html#t=2.1
+  Storyboard (30 fps):
+   0.0–1.6  the clock walks in from the left (two-pose walk cycle, ticking)
+   1.6–2.0  stops; its hands spin wildly
+   2.0–2.3  BOING: the spring shoots out, the body squashes, the minute hand flops down
+   2.3–2.6  the alarm bells ring, the clock shakes
+   2.6–3.2  it scoots left into logo position
+   2.9–3.9  "broken" then "clocks" write on; the watercolor swash fades in
+   3.9–5.0  hold; one last sad tick at 4.4
+-->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&display=block" rel="stylesheet">
+<style>html,body{margin:0;overflow:hidden;background:#EDEDEB}</style></head><body>
+<svg id="s" width="960" height="540" viewBox="0 0 960 540" style="display:block">
+ <defs>
+  <filter id="ink" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence id="turb" type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
+  <filter id="wash" x="-50%" y="-50%" width="200%" height="200%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="30"/><feGaussianBlur stdDeviation="6"/></filter>
+  <clipPath id="c1"><rect id="r1" x="440" y="100" width="0" height="160"/></clipPath>
+  <clipPath id="c2"><rect id="r2" x="440" y="262" width="0" height="130"/></clipPath>
+ </defs>
+ <rect width="960" height="540" fill="#EDEDEB"/>
+
+ <ellipse id="swash" cx="616" cy="338" rx="168" ry="27" fill="#F6B26B" opacity="0" filter="url(#wash)"/>
+ <g font-family="Caveat" font-weight="700" fill="#1a1a1a" filter="url(#ink)" font-size="136">
+  <text x="448" y="242" clip-path="url(#c1)">broken</text>
+  <text x="448" y="354" clip-path="url(#c2)">clocks</text>
+ </g>
+
+ <g id="clock">
+  <g id="body">
+   <circle r="110" fill="#FFFFFF" filter="url(#ink)"/>
+   <ellipse cx="-14" cy="14" rx="66" ry="58" fill="#F6B26B" opacity=".5" filter="url(#wash)"/>
+   <ellipse cx="18" cy="-22" rx="34" ry="28" fill="#FFD966" opacity=".55" filter="url(#wash)"/>
+   <g filter="url(#ink)" fill="none" stroke="#1a1a1a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M -112,-58 A 46 46 0 0 1 -52,-114 Z" fill="#fff"/>
+    <path d="M 112,-58 A 46 46 0 0 0 52,-114 Z" fill="#fff"/>
+    <circle r="110"/>
+    <path d="M 0,-110 L 0,-128"/><circle cx="0" cy="-136" r="8"/>
+    <path d="M 0,-90 L 0,-76 M 0,76 L 0,90 M -90,0 L -76,0" stroke-width="5"/>
+    <path d="M 109,-18 L 84,-8 L 93,6 L 70,16"/>
+    <g id="spring"><path d="M 109,-18 l 18,-12 l -7,-13 l 20,-9 l -7,-13 l 20,-7" stroke-width="5"/></g>
+    <g id="hour"><path d="M 0,0 L -42,-30" stroke-width="8"/></g>
+    <g id="minute"><path d="M 0,0 L 8,68" stroke-width="5"/></g>
+    <path id="legL"/><path id="legR"/>
+    <g id="ring" stroke-width="5"><path d="M -150,-96 q -14,-14 -4,-32"/><path d="M -170,-80 q -20,-20 -6,-48"/><path d="M 150,-96 q 14,-14 4,-32"/><path d="M 170,-80 q 20,-20 6,-48"/></g>
+   </g>
+   <circle r="6" fill="#1a1a1a"/>
+  </g>
+ </g>
+</svg>
+<script>
+// Timing is locked to the music: one step = half a beat at ~143.7 BPM.
+// Pass #t=<sec>&step=<sec> to retime everything to another track's tempo.
+const HP=new URLSearchParams(location.hash.slice(1));
+const STEP=parseFloat(HP.get('step')||'0.2088'), BEAT=STEP*2;
+const T={walkEnd:8*STEP}; T.boing=T.walkEnd+1.2*STEP; T.bells=T.boing+0.38; T.scoot=T.bells+0.35;
+T.scootEnd=T.scoot+3*STEP; T.text1=T.scoot+0.30; T.text2=T.text1+0.47; T.idle=T.scootEnd+0.5*STEP;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const lerp=(a,b,x)=>a+(b-a)*x;
+const out3=x=>1-Math.pow(1-x,3);
+const inout=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const $=id=>document.getElementById(id);
+const HIP_Y=107, L1=42, L2=42, FOOT_Y=186;
+
+// Two-bone leg: hip -> knee -> foot, knee bends toward `dir` (+1 right, -1 left), toe points the same way.
+function leg(hx, fx, fy, dir){
+  const dx=fx-hx, dy=fy-HIP_Y; let d=Math.min(Math.hypot(dx,dy), L1+L2-0.5);
+  const a=Math.atan2(dy,dx), b=Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1));
+  const ka=a-b*dir, kx=hx+L1*Math.cos(ka), ky=HIP_Y+L1*Math.sin(ka);
+  return `M ${hx},${HIP_Y} L ${kx.toFixed(1)},${ky.toFixed(1)} L ${fx.toFixed(1)},${fy.toFixed(1)} l ${18*dir},1`;
+}
+// Walk cycle for one leg. u in [0,1): first half planted and sliding back, second half lifted and swinging forward.
+function gait(u, stride, lift, dir){
+  u=((u%1)+1)%1;
+  if(u<0.5){ return [dir*stride*(0.5-2*u), 0]; }
+  const v=(u-0.5)*2; return [dir*stride*(-0.5+inout(v)), lift*Math.sin(Math.PI*v)];
+}
+
+function frame(t){
+  $('turb').setAttribute('seed', 3+Math.floor(t*7.5)%3);           // hand-drawn line boil
+  let cx=480, cy=292, sc=0.9, rot=0, sx=1, sy=1, minute=0, hour=0, spring=1, ring=0;
+  let L=[-30,0], R=[30,0], dir=1;                                   // foot offsets [x, lift] from hips
+  if(t<T.walkEnd){                                                  // 1) walk in, 8 steps on the half-beats
+    const p=t/T.walkEnd, cyc=t/(2*STEP);
+    cx=lerp(-110,480,p);
+    const gl=gait(cyc,78,34,1), gr=gait(cyc+0.5,78,34,1);
+    L=[-30+gl[0],gl[1]]; R=[30+gr[0],gr[1]];
+    const ph=(t/STEP)%1; cy=292-8*Math.sin(Math.PI*ph);             // rise mid-step, dip on contact
+    sy=1-0.05*Math.cos(Math.PI*ph)**8; sx=1+(1-sy)*0.6;             // tiny squash each footfall
+    rot=4+2*Math.sin(Math.PI*2*cyc);                                // lean forward and sway
+    minute=t*90; 
+  } else if(t<T.boing){                                             // 2) skid to a stop, hands spin
+    const p=(t-T.walkEnd)/(T.boing-T.walkEnd);
+    rot=lerp(4,-6,out3(p)); L=[-36,0]; R=[38,0];
+    minute=lerp(T.walkEnd*90,1080,out3(p)); hour=-360*out3(p);
+  } else if(t<T.bells){                                             // 3) BOING on the drop: jump, legs dangle, land
+    const p=(t-T.boing)/(T.bells-T.boing);
+    const air=Math.sin(Math.PI*clamp(p/0.8));
+    cy=292-70*air; rot=-6+10*air;
+    spring=1+0.7*Math.sin(p*Math.PI*3)*Math.exp(-p*2)+0.3*out3(p);
+    L=[-40,-26*air]; R=[42,-30*air];                                 // feet tuck up in the air
+    if(p>0.8){ const q=(p-0.8)/0.2; sy=1-0.18*Math.sin(Math.PI*q); sx=1+(1-sy)*0.7; }
+    minute=1080; hour=-360;
+  } else if(t<T.scoot){                                             // 4) alarm rings, feet stomp on the beat
+    const p=(t-T.bells)/(T.scoot-T.bells), st=Math.floor(p*4)%2;
+    rot=Math.sin(p*Math.PI*12)*7*(1-p*0.5); ring=1; spring=1.3;
+    L=[-32, st?22*Math.sin(Math.PI*((p*4)%1)):0]; R=[32, st?0:22*Math.sin(Math.PI*((p*4)%1))];
+    minute=1080; hour=-360;
+  } else {                                                          // 5) scurry left into logo position
+    const p=clamp((t-T.scoot)/(T.scootEnd-T.scoot)), e=inout(p);
+    cx=lerp(480,256,e); cy=lerp(292,246,e); sc=lerp(0.9,0.8,e); spring=1.3;
+    minute=1080; hour=-360;
+    if(t<T.scootEnd){
+      dir=-1; const cyc=(t-T.scoot)/(2*STEP);
+      const gl=gait(cyc,70,30,-1), gr=gait(cyc+0.5,70,30,-1);
+      L=[-30+gl[0],gl[1]]; R=[30+gr[0],gr[1]];
+      cy-=7*Math.sin(Math.PI*(((t-T.scoot)/STEP)%1)); rot=-5;
+    } else {
+      rot=-4; L=[-34,0]; R=[34,0];
+      if(t>T.idle){                                                 // 6) idle: tap a foot on every beat, last sad tick
+        const b=((t-T.idle)/BEAT)%1; R=[36, b<0.5?16*Math.sin(Math.PI*b*2):0];
+        cy-=2*Math.sin(Math.PI*2*(t-T.idle)/BEAT);
+      }
+      if(t>T.idle+0.45) hour=-352;
+    }
+  }
+  $('clock').setAttribute('transform',`translate(${cx} ${cy}) rotate(${rot}) scale(${sc*sx} ${sc*sy})`);
+  $('legL').setAttribute('d', leg(-30, L[0], FOOT_Y-L[1], dir));
+  $('legR').setAttribute('d', leg(30, R[0], FOOT_Y-R[1], dir));
+  $('minute').setAttribute('transform',`rotate(${minute})`);
+  $('hour').setAttribute('transform',`rotate(${hour})`);
+  $('spring').setAttribute('transform',`translate(109 -18) scale(${spring}) translate(-109 18)`);
+  $('ring').style.display=ring?'':'none';
+  $('r1').setAttribute('width',420*clamp((t-T.text1)/0.5));
+  $('r2').setAttribute('width',420*clamp((t-T.text2)/0.5));
+  $('swash').setAttribute('opacity',0.45*clamp((t-T.text2-0.33)/0.4));
+}
+frame(parseFloat(HP.get('t')||'5'));
+</script></body></html>
