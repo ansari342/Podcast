@@ -1,0 +1,1449 @@
+{
+ "_comment": "Episode 2 edit list (draft 5). All times are seconds on the part-2 'ep 2 - Everyone - Episode video' timeline (part 1 was a test and is ignored). Edit and re-run edit/build.py to re-render.",
+ "title": "Three Idiots",
+ "episode": "Episode 2",
+ "sections": [
+  {
+   "id": "intro",
+   "chapter": "Intro",
+   "card": null,
+   "_note": "Video opens straight on Ahsan's 'Hello everyone\u2026' over a quiet original music bed, game lineup on screen, then dips into the animation.",
+   "ranges": [
+    [
+     146.2,
+     152.65,
+     "exact"
+    ]
+   ],
+   "fade_out": 0.5
+  },
+  {
+   "id": "imposter",
+   "chapter": "Game 1: Imposter",
+   "card": {
+    "kicker": "GAME 1",
+    "title": "Imposter"
+   },
+   "game": true,
+   "_note": "Opens on the Game 1 card with Ahsan: 'Okay, let's get into the first game.' Every round: answers -> the question -> banter -> vote reveal -> the imposter says their real question. All directions cut (how to vote, 'say the question out loud', 'read it alone', 'starting off with imposter'). Draft 4: cut bird-pet tangent, Omar/Ahmad shop-life debate, ship 'nothing to do / bombing' bit, repeat shopkeeper speech. Draft 5: spoken score talk replaced by the score card.",
+   "ranges": [
+    [
+     189.15,
+     191.25,
+     "exact"
+    ],
+    [
+     302.72,
+     305.3,
+     "exact"
+    ],
+    [
+     342.9,
+     345.3
+    ],
+    [
+     352.0,
+     361.75
+    ],
+    [
+     369.75,
+     373.2,
+     "exact"
+    ],
+    [
+     381.8,
+     383.6
+    ],
+    [
+     388.5,
+     511.75,
+     "exact"
+    ],
+    [
+     528.0,
+     534.4,
+     "exact"
+    ],
+    [
+     534.4,
+     595.4
+    ],
+    [
+     605.5,
+     608.65,
+     "exact"
+    ],
+    [
+     608.65,
+     646.7,
+     "exact"
+    ],
+    [
+     1025.3,
+     1026.35,
+     "exact"
+    ],
+    [
+     706.75,
+     708.05,
+     "exact"
+    ],
+    [
+     708.05,
+     718.0
+    ],
+    [
+     722.0,
+     866.2
+    ],
+    [
+     877.5,
+     889.8
+    ],
+    [
+     989.85,
+     991.9,
+     "exact"
+    ],
+    [
+     890.0,
+     906.85,
+     "exact"
+    ],
+    [
+     906.85,
+     980.4
+    ],
+    [
+     992.0,
+     1017.05,
+     "exact"
+    ],
+    [
+     1031.15,
+     1032.02,
+     "exact"
+    ],
+    [
+     1076.2,
+     1088.4
+    ],
+    [
+     1103.6,
+     1107.0,
+     "exact"
+    ],
+    [
+     1107.6,
+     1396.0
+    ],
+    [
+     1408.4,
+     1412.7
+    ],
+    [
+     1413.75,
+     1416.4,
+     "exact"
+    ],
+    [
+     1416.4,
+     1438.6
+    ]
+   ],
+   "swipe_in": true
+  },
+  {
+   "id": "thermostat",
+   "chapter": "Game 2: Thermostat",
+   "card": {
+    "kicker": "GAME 2",
+    "title": "Thermostat"
+   },
+   "game": true,
+   "_note": "Round 1 Omar's number (8), round 2 Ahmad's number (5). Thinking silences cut; burger-question confusion trimmed. Draft 2: cut 'two idiots / zero idiots' title talk. Draft 3: rule explanations, 'last question', 'ask a question first', 'pick a different question' cut; rules shown on the banner instead.",
+   "ranges": [
+    [
+     1548.8,
+     1552.5
+    ],
+    [
+     1587.3,
+     1590.4
+    ],
+    [
+     1596.2,
+     1615.6
+    ],
+    [
+     1620.8,
+     1641.4
+    ],
+    [
+     1645.1,
+     1685.4
+    ],
+    [
+     1691.6,
+     1693.2
+    ],
+    [
+     1697.8,
+     1765.6
+    ],
+    [
+     1767.45,
+     1768.65,
+     "exact"
+    ],
+    [
+     1796.0,
+     1864.0
+    ],
+    [
+     1864.4,
+     1943.1
+    ],
+    [
+     1950.0,
+     1972.3,
+     "exact"
+    ],
+    [
+     1986.88,
+     1987.6,
+     "exact"
+    ],
+    [
+     1987.6,
+     2011.6
+    ],
+    [
+     2084.2,
+     2088.3
+    ],
+    [
+     2094.0,
+     2095.2
+    ],
+    [
+     2105.2,
+     2111.0
+    ],
+    [
+     2113.2,
+     2153.9
+    ]
+   ],
+   "swipe_in": true
+  },
+  {
+   "id": "desserts",
+   "chapter": "Baklava vs. falooda",
+   "card": null,
+   "_note": "Dessert debate straight out of the Thermostat reveal: baklava, milk cake, falooda 'bugs in your mouth', 'you're the racist one', ceviche. Draft 2: milk cake / rasmalai cut. Draft 4: ceviche / Machu Picchu tangent cut; ends on 'the racism is back on you'.",
+   "ranges": [
+    [
+     2153.9,
+     2289.15
+    ]
+   ],
+   "swipe_in": true
+  },
+  {
+   "id": "outro",
+   "chapter": "Outro & giveaway",
+   "card": null,
+   "_note": "Falooda defence, merch giveaway, 'comes out of Afnan's bank account', thanks for watching.",
+   "ranges": [
+    [
+     2350.6,
+     2411.2
+    ]
+   ]
+  },
+  {
+   "id": "bonus",
+   "chapter": "Bonus round: Fast Money (no sound)",
+   "card": {
+    "kicker": "BONUS ROUND",
+    "title": "Fast Money",
+    "sub": "no sound"
+   },
+   "game": true,
+   "_note": "Post-credits blooper from the trial run: Omar mouths the questions, the guesses, the reveal, 'this game's not good'.",
+   "ranges": [
+    [
+     2494.4,
+     2520.3
+    ],
+    [
+     2543.3,
+     2559.8
+    ],
+    [
+     2564.4,
+     2588.8
+    ],
+    [
+     2589.3,
+     2608.0
+    ],
+    [
+     2621.2,
+     2638.8
+    ]
+   ],
+   "swipe_in": true
+  }
+ ],
+ "mute": [
+  {
+   "who": "ahmad",
+   "from": 1986.4,
+   "to": 1987.4
+  },
+  {
+   "who": "ahsan",
+   "from": 605.4,
+   "to": 608.7
+  },
+  {
+   "who": "omar",
+   "from": 605.4,
+   "to": 608.7
+  },
+  {
+   "who": "ahsan",
+   "from": 989.8,
+   "to": 992.0
+  },
+  {
+   "who": "ahmad",
+   "from": 989.8,
+   "to": 992.0
+  },
+  {
+   "who": "ahsan",
+   "from": 1413.6,
+   "to": 1416.4
+  },
+  {
+   "who": "ahmad",
+   "from": 1413.6,
+   "to": 1416.4
+  },
+  {
+   "who": "ahmad",
+   "from": 906.4,
+   "to": 907.2
+  },
+  {
+   "who": "ahsan",
+   "from": 906.4,
+   "to": 907.2
+  },
+  {
+   "who": "ahmad",
+   "from": 155.2,
+   "to": 156.3
+  },
+  {
+   "who": "omar",
+   "from": 155.2,
+   "to": 156.3
+  },
+  {
+   "who": "ahmad",
+   "from": 189.0,
+   "to": 191.4
+  },
+  {
+   "who": "omar",
+   "from": 189.0,
+   "to": 191.4
+  },
+  {
+   "who": "ahsan",
+   "from": 755.85,
+   "to": 756.9,
+   "why": "let Omar's 'what are the kids' through (3:57)"
+  },
+  {
+   "who": "ahsan",
+   "from": 1229.8,
+   "to": 1231.1,
+   "why": "inaudible 'God knows what they want' over Ahmad (7:27)"
+  },
+  {
+   "who": "ahsan",
+   "from": 1262.55,
+   "to": 1264.15,
+   "why": "let Omar's 'That sounds like a great job' through (7:41)"
+  },
+  {
+   "who": "ahmad",
+   "from": 302.6,
+   "to": 305.4,
+   "why": "Game 1 line take A"
+  },
+  {
+   "who": "omar",
+   "from": 302.6,
+   "to": 305.4,
+   "why": "Game 1 line take A"
+  },
+  {
+   "who": "ahmad",
+   "from": 369.5,
+   "to": 370.1,
+   "why": "question read"
+  },
+  {
+   "who": "omar",
+   "from": 369.5,
+   "to": 373.3,
+   "why": "question read"
+  },
+  {
+   "who": "omar",
+   "from": 511.3,
+   "to": 511.8,
+   "why": "edge"
+  },
+  {
+   "who": "omar",
+   "from": 1016.65,
+   "to": 1017.1,
+   "why": "edge"
+  },
+  {
+   "who": "ahsan",
+   "from": 785.1,
+   "to": 786.35,
+   "why": "let Omar finish 'multiple people he's gonna have kids with'"
+  },
+  {
+   "who": "ahmad",
+   "from": 1025.2,
+   "to": 1026.45,
+   "why": "round transition line"
+  },
+  {
+   "who": "omar",
+   "from": 1025.2,
+   "to": 1026.45,
+   "why": "round transition line"
+  },
+  {
+   "who": "ahmad",
+   "from": 1031.05,
+   "to": 1032.1,
+   "why": "round transition line"
+  },
+  {
+   "who": "omar",
+   "from": 1031.05,
+   "to": 1032.1,
+   "why": "round transition line"
+  },
+  {
+   "who": "ahmad",
+   "from": 1767.35,
+   "to": 1768.75,
+   "why": "round transition line"
+  },
+  {
+   "who": "omar",
+   "from": 1767.35,
+   "to": 1768.75,
+   "why": "round transition line"
+  },
+  {
+   "who": "ahmad",
+   "from": 747.0,
+   "to": 749.55,
+   "why": "let Omar's 'I'm thinking, I can't think about much' through (4:27)"
+  }
+ ],
+ "name_tags": [
+  {
+   "who": "ahsan",
+   "text": "Ahsan",
+   "at": 146.5,
+   "dur": 2.6
+  },
+  {
+   "who": "ahmad",
+   "text": "Ahmad",
+   "at": 146.8,
+   "dur": 2.3
+  },
+  {
+   "who": "omar",
+   "text": "Omar Ilyas",
+   "at": 147.1,
+   "dur": 2.0
+  }
+ ],
+ "force_game_screen": [],
+ "sfx_seconds": {
+  "Buzzer": 1.0
+ },
+ "tighten": {
+  "min_gap": 0.35,
+  "keep_gap": 0.18
+ },
+ "tighten_hard": {
+  "min_gap": 0.3,
+  "keep_gap": 0.15
+ },
+ "tight_zones": [
+  [
+   1535,
+   1775
+  ],
+  [
+   1940,
+   2155
+  ],
+  [
+   2494,
+   2640
+  ]
+ ],
+ "force_shots": [
+  [
+   146.2,
+   156.1,
+   "grid",
+   [
+    "ahsan",
+    "ahmad",
+    "omar"
+   ],
+   "intro"
+  ],
+  [
+   189.15,
+   191.25,
+   "solo",
+   [
+    "ahsan"
+   ],
+   "imposter"
+  ],
+  [
+   2494.4,
+   2640.0,
+   "board",
+   [
+    "omar",
+    "ahsan",
+    "ahmad"
+   ],
+   "bonus"
+  ],
+  [
+   2389.8,
+   2393.4,
+   "solo",
+   [
+    "ahsan"
+   ],
+   "outro"
+  ],
+  [
+   2393.4,
+   2398.0,
+   "two",
+   [
+    "ahmad",
+    "omar"
+   ],
+   "outro"
+  ]
+ ],
+ "lips_frame": {
+  "omar": [
+   0.5,
+   0.5,
+   1.0
+  ],
+  "ahmad": [
+   0.5,
+   0.5,
+   1.0
+  ],
+  "ahsan": [
+   0.5,
+   0.5,
+   1.0
+  ]
+ },
+ "insert_clips": [
+  {
+   "before_section": "imposter",
+   "file": "edit/assets/intro_animation.mp4",
+   "gain_db": 0
+  }
+ ],
+ "graphics": [
+  {
+   "type": "stack",
+   "from": 149.2,
+   "to": 152.65,
+   "rows": [
+    [
+     "Game 1",
+     "Imposter"
+    ],
+    [
+     "Game 2",
+     "Thermostat"
+    ],
+    [
+     "Bonus round",
+     "Fast Money, no sound"
+    ]
+   ]
+  },
+  {
+   "type": "chip",
+   "who": "ahsan",
+   "from": 344.2,
+   "to": 613.0,
+   "text": "Astaghfirullah"
+  },
+  {
+   "type": "chip",
+   "who": "ahmad",
+   "from": 353.2,
+   "to": 613.0,
+   "text": "Mr. Krabs"
+  },
+  {
+   "type": "chip",
+   "who": "omar",
+   "from": 359.0,
+   "to": 613.0,
+   "text": "Bugs Bunny"
+  },
+  {
+   "type": "banner",
+   "from": 362.7,
+   "to": 605.4,
+   "text": "Which cartoon character would you date?"
+  },
+  {
+   "type": "chip",
+   "who": "ahmad",
+   "from": 593.1,
+   "to": 646.7,
+   "text": "Imposter",
+   "style": "imposter"
+  },
+  {
+   "type": "chip",
+   "who": "ahsan",
+   "from": 707.4,
+   "to": 991.9,
+   "text": "11"
+  },
+  {
+   "type": "chip",
+   "who": "ahmad",
+   "from": 711.9,
+   "to": 991.9,
+   "text": "3"
+  },
+  {
+   "type": "chip",
+   "who": "omar",
+   "from": 714.3,
+   "to": 991.9,
+   "text": "3"
+  },
+  {
+   "type": "banner",
+   "from": 716.5,
+   "to": 889.8,
+   "text": "How many kids do you want?"
+  },
+  {
+   "type": "chip",
+   "who": "omar",
+   "from": 887.7,
+   "to": 991.9,
+   "text": "Imposter",
+   "style": "imposter"
+  },
+  {
+   "type": "chip",
+   "who": "ahsan",
+   "from": 1078.8,
+   "to": 1464.4,
+   "text": "Pilot"
+  },
+  {
+   "type": "chip",
+   "who": "ahmad",
+   "from": 1081.1,
+   "to": 1464.4,
+   "text": "Navy ship crew"
+  },
+  {
+   "type": "chip",
+   "who": "omar",
+   "from": 1087.5,
+   "to": 1464.4,
+   "text": "Shopkeeper"
+  },
+  {
+   "type": "banner",
+   "from": 1104.9,
+   "to": 1412.7,
+   "text": "What's the worst job you can imagine?"
+  },
+  {
+   "type": "chip",
+   "who": "omar",
+   "from": 1410.6,
+   "to": 1464.4,
+   "text": "Imposter",
+   "style": "imposter"
+  },
+  {
+   "type": "banner",
+   "from": 1548.8,
+   "to": 1560.0,
+   "text": "Omar has a number, 1\u201310 \u00b7 answers must match it"
+  },
+  {
+   "type": "stack",
+   "from": 1597.0,
+   "to": 1634.0,
+   "rows": [
+    [
+     "Restaurant",
+     "Yemen Cafe"
+    ]
+   ]
+  },
+  {
+   "type": "stack",
+   "from": 1631.6,
+   "to": 1698.0,
+   "rows": [
+    [
+     "Restaurant",
+     "Yemen Cafe"
+    ],
+    [
+     "Fruit",
+     "Strawberries"
+    ]
+   ]
+  },
+  {
+   "type": "stack",
+   "from": 1698.0,
+   "to": 1729.0,
+   "rows": [
+    [
+     "Restaurant",
+     "Yemen Cafe"
+    ],
+    [
+     "Fruit",
+     "Strawberries"
+    ],
+    [
+     "Relaxing vacation city",
+     "Cusco"
+    ]
+   ]
+  },
+  {
+   "type": "chip",
+   "who": "ahmad",
+   "from": 1718.5,
+   "to": 1729.0,
+   "text": "Guess: 7 or 8"
+  },
+  {
+   "type": "chip",
+   "who": "ahsan",
+   "from": 1724.5,
+   "to": 1729.0,
+   "text": "Guess: 6"
+  },
+  {
+   "type": "banner",
+   "from": 1732.3,
+   "to": 1765.6,
+   "text": "The number was 8",
+   "big": true
+  },
+  {
+   "type": "verdict",
+   "who": "ahmad",
+   "from": 1732.6,
+   "to": 1745.0,
+   "text": "7 or 8",
+   "ok": true
+  },
+  {
+   "type": "verdict",
+   "who": "ahsan",
+   "from": 1732.6,
+   "to": 1745.0,
+   "text": "6",
+   "ok": false
+  },
+  {
+   "type": "banner",
+   "from": 1796.0,
+   "to": 1806.0,
+   "text": "Ahmad has a number, 1\u201310 \u00b7 answers must match it"
+  },
+  {
+   "type": "stack",
+   "from": 1842.3,
+   "to": 1899.2,
+   "rows": [
+    [
+     "Animal",
+     "Frog"
+    ]
+   ]
+  },
+  {
+   "type": "stack",
+   "from": 1899.2,
+   "to": 2108.3,
+   "rows": [
+    [
+     "Animal",
+     "Frog"
+    ],
+    [
+     "Holding when pushed off a plane",
+     "Phone"
+    ]
+   ]
+  },
+  {
+   "type": "stack",
+   "from": 2108.3,
+   "to": 2145.9,
+   "rows": [
+    [
+     "Animal",
+     "Frog"
+    ],
+    [
+     "Holding when pushed off a plane",
+     "Phone"
+    ],
+    [
+     "Dessert",
+     "Baklava"
+    ]
+   ]
+  },
+  {
+   "type": "chip",
+   "who": "ahsan",
+   "from": 2131.3,
+   "to": 2145.9,
+   "text": "Guess: 4"
+  },
+  {
+   "type": "chip",
+   "who": "omar",
+   "from": 2136.3,
+   "to": 2145.9,
+   "text": "Guess: 4"
+  },
+  {
+   "type": "banner",
+   "from": 2148.0,
+   "to": 2153.9,
+   "text": "The number was 5",
+   "big": true
+  },
+  {
+   "type": "verdict",
+   "who": "ahsan",
+   "from": 2148.2,
+   "to": 2153.9,
+   "text": "4",
+   "ok": false
+  },
+  {
+   "type": "verdict",
+   "who": "omar",
+   "from": 2148.2,
+   "to": 2153.9,
+   "text": "4",
+   "ok": false
+  },
+  {
+   "type": "banner",
+   "from": 606.5,
+   "to": 613.0,
+   "text": "Ahmad's question: Which cartoon character would you trust with your bank account?"
+  },
+  {
+   "type": "banner",
+   "from": 989.85,
+   "to": 991.9,
+   "text": "Omar's question: How many pets do you want?"
+  },
+  {
+   "type": "banner",
+   "from": 890.0,
+   "to": 980.4,
+   "text": "Omar's question: How many pets do you want?",
+   "static": true
+  },
+  {
+   "type": "banner",
+   "from": 1413.75,
+   "to": 1464.4,
+   "text": "Omar's question: What job would you be great at?"
+  },
+  {
+   "type": "board",
+   "from": 2494.4,
+   "to": 2515.7,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": 0,
+   "title": "BONUS ROUND \u00b7 FAST MONEY",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "board",
+   "from": 2515.7,
+   "to": 2520.0,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "Beagle",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": 0,
+   "title": "BONUS ROUND \u00b7 FAST MONEY",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "board",
+   "from": 2520.0,
+   "to": 2543.3,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "Beagle",
+     "2"
+    ],
+    [
+     null,
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": 0,
+   "title": "BONUS ROUND \u00b7 FAST MONEY",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "board",
+   "from": 2543.3,
+   "to": 2555.2,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "Beagle",
+     "2"
+    ],
+    [
+     "Seen at a birthday party",
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": 1,
+   "title": "BONUS ROUND \u00b7 FAST MONEY",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "board",
+   "from": 2555.2,
+   "to": 2559.5,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "Beagle",
+     "2"
+    ],
+    [
+     "Seen at a birthday party",
+     "Grab your keys",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": 1,
+   "title": "BONUS ROUND \u00b7 FAST MONEY",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "board",
+   "from": 2559.5,
+   "to": 2564.4,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "Beagle",
+     "2"
+    ],
+    [
+     "Seen at a birthday party",
+     "Grab your keys",
+     "2"
+    ],
+    [
+     null,
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": 1,
+   "title": "BONUS ROUND \u00b7 FAST MONEY",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "board",
+   "from": 2564.4,
+   "to": 2584.6,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "Beagle",
+     "2"
+    ],
+    [
+     "Seen at a birthday party",
+     "Grab your keys",
+     "2"
+    ],
+    [
+     "Right after waking up",
+     "",
+     ""
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": 2,
+   "title": "BONUS ROUND \u00b7 FAST MONEY",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "board",
+   "from": 2584.6,
+   "to": 2603.5,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "Beagle",
+     "2"
+    ],
+    [
+     "Seen at a birthday party",
+     "Grab your keys",
+     "2"
+    ],
+    [
+     "Right after waking up",
+     "",
+     "Close"
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": 2,
+   "title": "BONUS ROUND \u00b7 FAST MONEY",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "board",
+   "from": 2603.5,
+   "to": 2621.2,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "Beagle",
+     "2"
+    ],
+    [
+     "Seen at a birthday party",
+     "Grab your keys",
+     "2"
+    ],
+    [
+     "Right after waking up",
+     "Heavy",
+     "Close"
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": 2,
+   "title": "BONUS ROUND \u00b7 FAST MONEY",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "board",
+   "from": 2621.2,
+   "to": 2640.0,
+   "rows": [
+    [
+     "Reason to call in sick",
+     "Beagle",
+     "2"
+    ],
+    [
+     "Seen at a birthday party",
+     "Grab your keys",
+     "2"
+    ],
+    [
+     "Right after waking up",
+     "Heavy",
+     "Close"
+    ],
+    [
+     null,
+     "",
+     ""
+    ]
+   ],
+   "current": null,
+   "title": "THE ANSWERS",
+   "pos": [
+    648,
+    24
+   ],
+   "static": true
+  },
+  {
+   "type": "chip",
+   "who": "omar",
+   "from": 2494.4,
+   "to": 2620.0,
+   "text": "Asking \u00b7 on mute",
+   "style": "answer"
+  },
+  {
+   "type": "hand_item",
+   "who": "ahsan",
+   "from": 2390.2,
+   "to": 2393.4,
+   "nx": 0.83,
+   "ny": 0.74,
+   "size": 330,
+   "anchor": "bottom"
+  },
+  {
+   "type": "hand_item",
+   "who": "ahmad",
+   "from": 2393.6,
+   "to": 2396.6,
+   "nx": 0.3,
+   "ny": 0.56,
+   "size": 250,
+   "anchor": "bottom"
+  },
+  {
+   "type": "hand_item",
+   "who": "omar",
+   "from": 2395.6,
+   "to": 2397.7,
+   "nx": 0.28,
+   "ny": 0.79,
+   "size": 250,
+   "anchor": "bottom"
+  }
+ ],
+ "swipe": {
+  "seconds": 0.6,
+  "sound": "edit/assets/whoosh.wav"
+ },
+ "duck": {
+  "db": -60,
+  "window": 1.5,
+  "floor_share": 0.55,
+  "min_turn": 1.5,
+  "_note": "talk-over: whoever doesn't have the floor is pulled down ~28 dB (effectively muted) while they talk over the speaker; laughs are never ducked"
+ },
+ "_unused_cold_open": {
+  "id": "cold",
+  "chapter": "Cold open",
+  "card": null,
+  "_note": "Two quick punchlines: 11 kids -> dysentery; 'one year will be twins' -> 'You're so considerate.'",
+  "ranges": [
+   [
+    733.0,
+    742.2,
+    "exact"
+   ],
+   [
+    810.6,
+    815.45,
+    "exact"
+   ]
+  ]
+ },
+ "music_beds": [
+  {
+   "section": "intro",
+   "file": "edit/assets/intro_bed.wav",
+   "db": -15,
+   "fade_in": 0.3,
+   "fade_out": 0.9,
+   "tail": 0.5
+  }
+ ],
+ "voice_fx": {
+  "ahmad": "highpass=f=85,equalizer=f=280:t=q:w=1.2:g=-2.5,equalizer=f=3800:t=q:w=1.0:g=4,equalizer=f=9000:t=q:w=1.0:g=1.5,acompressor=threshold=-38dB:ratio=3.5:attack=4:release=140:makeup=12,alimiter=limit=0.8:level=false"
+ },
+ "voice_gain_db": {
+  "ahmad": 2.0
+ },
+ "busy_db": -42,
+ "score_cards": [
+  {
+   "after_section": "imposter",
+   "title": "SCORES AFTER GAME 1",
+   "seconds": 4.0,
+   "music": "edit/assets/intro_animation.mp4",
+   "scores": [
+    [
+     "Ahsan",
+     2
+    ],
+    [
+     "Omar",
+     2
+    ],
+    [
+     "Ahmad",
+     1
+    ]
+   ],
+   "_source": "the app's scoreboard"
+  },
+  {
+   "after_section": "thermostat",
+   "title": "SCORES AFTER GAME 2",
+   "seconds": 4.0,
+   "music": "edit/assets/intro_animation.mp4",
+   "scores": [
+    [
+     "Ahsan",
+     3
+    ],
+    [
+     "Omar",
+     3
+    ],
+    [
+     "Ahmad",
+     2
+    ]
+   ],
+   "_source": "app total + Thermostat by closest guess: round 1 (8) Ahmad's 7-8 beat Ahsan's 6; round 2 (5) Ahsan and Omar tied on 4. CHECK."
+  }
+ ],
+ "round_swipes": [
+  1025.3,
+  1031.15,
+  1767.45
+ ],
+ "no_duck": [
+  {
+   "who": "omar",
+   "from": 1262.9,
+   "to": 1264.2,
+   "why": "on screen at 7:41"
+  },
+  {
+   "who": "omar",
+   "from": 538.2,
+   "to": 558.0,
+   "why": "Omar's Bugs Bunny monologue (2:17) - keep it all"
+  },
+  {
+   "who": "omar",
+   "from": 782.3,
+   "to": 786.7,
+   "why": "Omar's 'he's not talking about one person' line"
+  },
+  {
+   "who": "omar",
+   "from": 747.7,
+   "to": 749.8,
+   "why": "Omar's comeback at 4:27"
+  },
+  {
+   "who": "omar",
+   "from": 738.4,
+   "to": 742.3,
+   "why": "Omar's 'die from like dysentery' (4:22)"
+  },
+  {
+   "who": "ahsan",
+   "from": 2515.2,
+   "to": 2516.4,
+   "why": "'Beagle' - his guess"
+  },
+  {
+   "who": "ahmad",
+   "from": 2519.3,
+   "to": 2520.3,
+   "why": "'Two' - his guess"
+  }
+ ],
+ "cx_override": [
+  [
+   2393.4,
+   2398.0,
+   "ahmad",
+   0.45
+  ],
+  [
+   2393.4,
+   2398.0,
+   "omar",
+   0.45
+  ]
+ ]
+}

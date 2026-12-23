@@ -1,0 +1,63 @@
+{
+ "name": "Episode 4",
+ "people": [
+  "ahsan",
+  "omar"
+ ],
+ "markers": "ep 4 (2026-12-20)/markers.json",
+ "episode_video": "ep 4 (2026-12-20)/Everyone - Episode video.webm",
+ "mics": {
+  "ahsan": "edit/work/src/ahsan_keyed.wav",
+  "omar": "edit/work/src/omar_keyed.wav"
+ },
+ "cams": {
+  "ahsan": "ep 4 (2026-12-20)/Ahsan - Camera.webm",
+  "omar": "ep 4 (2026-12-20)/omar - Camera.webm"
+ },
+ "_offsets": "episode_time = mic_time + mic_off ; mic_time = camera_time + cam_off (measured by audio cross-correlation)",
+ "mic_off": {
+  "ahsan": 0.06,
+  "omar": 0.13
+ },
+ "cam_off": {
+  "ahsan": -0.02,
+  "omar": -0.08
+ },
+ "ahsan_flip": false,
+ "omar_mic_start": 0.0,
+ "omar_joined": 0.0,
+ "game_layout": [
+  0,
+  0
+ ],
+ "length": 2580,
+ "_note": "Ep 4: Ahsan + Omar (Ahmad not on this one). Ahsan recorded only a raw mic. Also 'Ahsan - Shared screen.webm' (game screen).",
+ "mic_level_db": {
+  "omar": 8.0
+ },
+ "_mic_level_db": "Detection only: Omar's mic records ~8 dB quieter than Ahsan's (-31.1 vs -23.1 LUFS).",
+ "_mics_note": "Ahsan: raw only this episode (no cleaned file), gated by a band-passed copy of itself opened 10 ms early -> edit/work/src/ahsan_keyed.wav (speech unchanged, pauses -78 -> -118 dB, so the treble lift adds no hiss). Omar: raw gated by his cleaned (echo-cancelled) twin shifted 0.029 s earlier -> edit/work/src/omar_keyed.wav (speech unchanged, floor -64 -> -104 dB). No bleed either way (both on headphones).",
+ "_sync_note": "Ahsan's mic sits +0.06 s in the call recording (steady). Omar's voice in the call recording wanders 0.38-0.64 s (network latency), so it is NOT used: the local tracks start together (same length to 30 ms) and turn-taking gaps are symmetric with Omar's cleaned mic at +0.10 -> keyed raw (29 ms earlier content) +0.13. cam_off: Ahsan cam->mic -0.02; Omar cam->cleaned -0.05 = cam->raw -0.08.",
+ "cam_gaps": {
+  "ahsan": [
+   [
+    2138.292,
+    2138.701
+   ],
+   [
+    2140.142,
+    2140.498
+   ]
+  ]
+ },
+ "_cam_gaps_note": "camera-time spans with no real frames (packet pts jumps > 0.3 s). Omar's camera has none.",
+ "_camera_note": "Ahsan's camera recorded at 640x480 (4:3) this episode (Ep 3: 1920x1080), so his shots are softer. ahsan_flip false: raw matches Ep 3's orientation (mic on the right); the app view showed him mirrored.",
+ "krillion_screen": {
+  "file": "ep 4 (2026-12-20)/Ahsan - Shared screen.webm",
+  "ep_offset": 2150.8
+ },
+ "face_cy": {
+  "ahsan": 0.67
+ },
+ "_face_cy_note": "median face-centre height in Ahsan's 640x480 (4:3) camera; 4:3 shots fill the width and crop top/bottom around it"
+}

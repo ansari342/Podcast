@@ -1,0 +1,42 @@
+{
+ "name": "Episode 2",
+ "markers": "ep 2 - markers.json",
+ "people": [
+  "ahsan",
+  "ahmad",
+  "omar"
+ ],
+ "_people": "who is on this episode, left-to-right in multi-person shots (Ep 4: [\"ahsan\", \"omar\"])",
+ "mics": {
+  "ahsan": "ep 2 - Ahsan - Mic (cleaned) (part 2).wav",
+  "ahmad": "ep 2 - Ahmad - Mic (cleaned) (part 2).wav",
+  "omar": "ep 2 - OMAR - Mic (cleaned) (part 2).wav"
+ },
+ "_offsets": "episode_time = mic_time + mic_off ; mic_time = camera_time + cam_off (measured by audio cross-correlation)",
+ "mic_off": {
+  "ahsan": 0.215,
+  "ahmad": 0.04,
+  "omar": 0.205
+ },
+ "cam_off": {
+  "ahsan": -0.01,
+  "ahmad": -0.02,
+  "omar": -0.015
+ },
+ "ahsan_flip": false,
+ "omar_mic_start": 0.0,
+ "omar_joined": 0.0,
+ "game_layout": [
+  0,
+  0
+ ],
+ "length": 2700,
+ "mic_level_db": {
+  "ahmad": 15.0
+ },
+ "_mic_level_db": "Detection only: Ahmad's mic records ~15 dB quieter than the others, so his energy is raised before deciding speech vs silence.",
+ "face_cy": {},
+ "_face_cy": "median face-centre height (0..1) for a camera that isn't 16:9 (Ep 4 Ahsan 640x480: 0.67); 4:3 shots fill the width and crop top/bottom around the face",
+ "whisper_prompt": "The Broken Clocks podcast with Ahsan, Ahmad and Omar Ilyas. Thermostat, Fast Money, imposter, blind ranking.",
+ "_whisper_prompt": "names and this episode's game words, so Short captions spell them right (transcribe_words.py)"
+}
