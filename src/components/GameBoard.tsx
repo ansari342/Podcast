@@ -205,9 +205,12 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
       return { title: `${game.name}${m.pack ? `: ${m.pack}` : ''}`, big: `${m.items[i].name}: ${fmtHL(m.items[i].value, m.unit, m.prefix)}`, lines: [`vs ${m.items[i + 1]?.name ?? 'Finished!'}`, `${name(turn)}’s turn`] };
     }
     case 'name-3-in-5': {
-      const k = s.get<number>(P + 'k') ?? 0; const turn = m.order[k % m.order.length]; const cat = m.cats[k % m.cats.length];
+      const k = s.get<number>(P + 'k') ?? 0; const co = s.get<number>(P + 'co') ?? 0;
+      const turn = m.order[k % m.order.length]; const cat = m.cats[(k + co) % m.cats.length];
+      const levels = [5, 4, 3, 2, 1];
+      const n = s.get<number>(P + 'n') ?? levels[Math.floor(k / Math.max(1, m.order.length)) % levels.length];
       const endsAt = s.get<number>(P + 'endsAt'); const score = s.under<number>(P + 'score.');
-      return { title: game.name, big: endsAt ? cat : `${name(turn)} is up next`, lines: [endsAt ? `${name(turn)} — name 3 in 5 seconds!` : 'Category reveals on Go', people.map((p) => `${p.name} ${score[p.identity] ?? 0}`).join(' · ')] };
+      return { title: `${n} in ${n}s`, big: endsAt ? cat : `${name(turn)} is up`, lines: [endsAt ? `Name ${n} in ${n}s` : 'Waiting for timer', people.map((p) => `${p.name} ${score[p.identity] ?? 0}`).join('  ')] };
     }
     case 'guess-the-sound': return { title: game.name, big: rev ? `Sound: ${m.sound}` : `Listen to ${name(m.maker)}…`, lines: rev ? Object.entries(s.under<string>(P + 'guess.')).map(([id, v]) => `${name(id)}: ${v}`) : ['Camera hidden from guessers'] };
     case 'tell-me-without': return { title: game.name, big: rev ? `Word: ${m.word}` : `${name(m.describer)} is describing`, lines: [`Twist: ${m.twist}`] };
@@ -895,21 +898,69 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
     }
 
     case 'name-3-in-5': {
-      const k = get<number>('k') ?? 0; const turn = m.order[k % m.order.length]; const cat = m.cats[k % m.cats.length];
-      const endsAt = get<number>('endsAt'); const score = under<number>('score.');
+      const k = get<number>('k') ?? 0;
+      const co = get<number>('co') ?? 0;
+      const ord: string[] = (m.order ?? who).filter((id: string) => who.includes(id));
+      const order = ord.length ? ord : who;
+      const turn = order[k % order.length];
+      const mod = order.length > 1 ? order[(k + 1) % order.length] : turn;
+      const cat = m.cats[(k + co) % m.cats.length];
+      const levels = [5, 4, 3, 2, 1];
+      const autoN = levels[Math.floor(k / Math.max(1, order.length)) % levels.length];
+      const n = get<number>('n') ?? autoN;
+      const endsAt = get<number>('endsAt');
+      const score = under<number>('score.');
       const myTurn = turn === me;
-      // Category stays hidden from the active player until Go is pressed so they can't pre-think!
-      const canJudge = endsAt && (!myTurn || people.length === 1);
+      const amMod = order.length > 1 && (mod === me || (!myTurn && !who.includes(mod)));
+      const canJudge = !!endsAt && (order.length === 1 || !myTurn);
+      const nextTurn = (won: boolean) => {
+        const nk = k + 1;
+        const nextAuto = levels[Math.floor(nk / Math.max(1, order.length)) % levels.length];
+        set({ ...(won ? { [`score.${turn}`]: (score[turn] ?? 0) + 1 } : {}), k: nk, n: nextAuto, endsAt: null });
+      };
       body = (<>
-        <div className="gb-turn-pill"><span className="host-dot" style={{ background: hostColor(name(turn), turn) }} />{myTurn ? 'Your turn' : `${name(turn)}’s turn`}</div>
-        {endsAt ? <Big>{cat}</Big>
-          : myTurn ? <Secret label="Hidden">Ready?</Secret>
-          : <Big>{cat}</Big>}
-        {endsAt ? <Timer endsAt={endsAt} totalMs={5000} /> : <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 5000 })}>Go (5s)</button>}
+        <div className="gb-modbar">
+          {levels.map((lv) => (
+            <button key={lv} type="button" className="gb-chip-btn" disabled={!!endsAt || (order.length > 1 && myTurn)}
+              aria-pressed={n === lv} onClick={() => set({ n: lv })}>
+              {lv} in {lv}s
+            </button>
+          ))}
+        </div>
+        <div className="gb-turn-pill">
+          <span className="host-dot" style={{ background: hostColor(name(turn), turn) }} />
+          {myTurn ? 'Your turn' : `${name(turn)}’s turn`}
+          {order.length > 1 && <span className="muted" style={{ fontWeight: 400 }}>Host: {you(mod)}</span>}
+        </div>
+        {endsAt ? (
+          <>
+            <Big>Name {n}: {cat}</Big>
+            <Timer endsAt={endsAt} totalMs={n * 1000} />
+          </>
+        ) : order.length === 1 ? (
+          <>
+            <Secret label={`Name ${n} in ${n}s`}>Ready?</Secret>
+            <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + n * 1000 })}>Start {n}s</button>
+          </>
+        ) : myTurn ? (
+          <Secret label={`Name ${n} in ${n}s`}>Listen to {name(mod)}</Secret>
+        ) : (
+          <>
+            <Secret label={amMod ? `Read aloud, then start ${n}s` : 'Up next'}>
+              Name {n}: {cat}
+            </Secret>
+            {amMod && (
+              <Row>
+                <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + n * 1000 })}>Start {n}s</button>
+                <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => set({ co: co + 1 })}>Skip prompt</button>
+              </Row>
+            )}
+          </>
+        )}
         {canJudge && (
           <Row>
-            <button className="btn btn-primary" onClick={() => set({ [`score.${turn}`]: (score[turn] ?? 0) + 1, k: k + 1, endsAt: null })}>Got 3</button>
-            <button className="btn" onClick={() => set({ k: k + 1, endsAt: null })}>Missed</button>
+            <button className="btn btn-primary" onClick={() => nextTurn(true)}>Got {n}</button>
+            <button className="btn" onClick={() => nextTurn(false)}>Missed</button>
           </Row>
         )}
         <span className="muted" style={{ fontSize: 13 }}>{people.map((p) => `${you(p.identity)} ${score[p.identity] ?? 0}`).join('  ')}</span>

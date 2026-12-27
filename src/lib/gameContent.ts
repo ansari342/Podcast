@@ -189,15 +189,16 @@ export const THERMO_PROMPTS: string[] = [
   'Give me a breakfast food', 'Give me an animal', 'Give me a vacation spot', 'Give me a song', 'Give me a phone app', 'Give me a dessert', 'Give me a superhero',
 ];
 
-/** Harder 5-second panic categories (no softball gimmes). */
+/** Harder 5-second panic categories (all have 5+ valid answers for 5-in-5 down to 1-in-1). */
 export const NAME3: string[] = [
-  'Countries without the letter A', 'Animals that lay eggs (not birds)', 'Movies with a number in the title', 'NBA teams not ending in S',
+  'Countries without the letter A', 'Animals that lay eggs (not birds)', 'Movies with a number in the title', 'Sports teams named after animals',
   'Capitals in South America', 'Items banned by TSA', 'Famous bald celebrities', 'Songs with a city in the title',
   'Four-letter body parts', 'Brands named after a real person', 'US states bordering Canada', 'Naturally purple or blue foods',
   'Sports without a ball or puck', 'Words starting and ending with S', 'Movies released in the 1990s', 'Countries in the Southern Hemisphere',
-  'Board games that do not use dice', 'Green vegetables', 'Disney movies without a princess', 'Things found in a toolbox',
-  'Inventors from history', 'European capitals', 'One-word movie titles', 'Animals faster than a human',
+  'Board games without dice', 'Green vegetables', 'Disney movies without a princess', 'Things found in a toolbox',
+  'Famous inventors', 'European capitals', 'One-word movie titles', 'Animals faster than a human',
   'Bands with a color in the name', 'Currencies other than the dollar', 'Books turned into hit shows', 'Olympic events with water',
+  'Things that melt', 'Pizza toppings that are not meat', 'Languages spoken in Asia', 'Things you plug into a wall',
 ];
 
 export const SOUNDS_TO_MAKE: string[] = [
