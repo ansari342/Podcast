@@ -211,10 +211,8 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
     case 'name-3-in-5': {
       const k = s.get<number>(P + 'k') ?? 0; const co = s.get<number>(P + 'co') ?? 0;
       const turn = m.order[k % m.order.length]; const cat = m.cats[(k + co) % m.cats.length];
-      const levels = [5, 4, 3, 2, 1];
-      const n = s.get<number>(P + 'n') ?? levels[Math.floor(k / Math.max(1, m.order.length)) % levels.length];
       const endsAt = s.get<number>(P + 'endsAt'); const score = s.under<number>(P + 'score.');
-      return { title: `${n} in ${n}s`, big: endsAt ? cat : `${name(turn)} is up`, lines: [endsAt ? `Name ${n} in ${n}s` : 'Waiting for timer', people.map((p) => `${p.name} ${score[p.identity] ?? 0}`).join('  ')] };
+      return { title: game.name, big: endsAt ? `Name 3: ${cat}` : `${name(turn)} is up`, lines: [endsAt ? '5 seconds!' : 'Waiting for timer', people.map((p) => `${p.name} ${score[p.identity] ?? 0}`).join('  ')] };
     }
     case 'guess-the-sound': return { title: game.name, big: rev ? `Sound: ${m.sound}` : `Listen to ${name(m.maker)}…`, lines: rev ? Object.entries(s.under<string>(P + 'guess.')).map(([id, v]) => `${name(id)}: ${v}`) : ['Camera hidden from guessers'] };
     case 'tell-me-without': return { title: game.name, big: rev ? `Word: ${m.word}` : `${name(m.describer)} is describing`, lines: [`Twist: ${m.twist}`] };
@@ -932,28 +930,15 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       const turn = order[k % order.length];
       const mod = order.length > 1 ? order[(k + 1) % order.length] : turn;
       const cat = m.cats[(k + co) % m.cats.length];
-      const levels = [5, 4, 3, 2, 1];
-      const autoN = levels[Math.floor(k / Math.max(1, order.length)) % levels.length];
-      const n = get<number>('n') ?? autoN;
       const endsAt = get<number>('endsAt');
       const score = under<number>('score.');
       const myTurn = turn === me;
       const amMod = order.length > 1 && (mod === me || (!myTurn && !who.includes(mod)));
-      const canJudge = !!endsAt && (order.length === 1 || !myTurn);
+      const canJudge = !!endsAt && (order.length === 1 || amMod);
       const nextTurn = (won: boolean) => {
-        const nk = k + 1;
-        const nextAuto = levels[Math.floor(nk / Math.max(1, order.length)) % levels.length];
-        set({ ...(won ? { [`score.${turn}`]: (score[turn] ?? 0) + 1 } : {}), k: nk, n: nextAuto, endsAt: null });
+        set({ ...(won ? { [`score.${turn}`]: (score[turn] ?? 0) + 1 } : {}), k: k + 1, endsAt: null });
       };
       body = (<>
-        <div className="gb-modbar">
-          {levels.map((lv) => (
-            <button key={lv} type="button" className="gb-chip-btn" disabled={!!endsAt || (order.length > 1 && myTurn)}
-              aria-pressed={n === lv} onClick={() => set({ n: lv })}>
-              {lv} in {lv}s
-            </button>
-          ))}
-        </div>
         <div className="gb-turn-pill">
           <span className="host-dot" style={{ background: hostColor(name(turn), turn) }} />
           {myTurn ? 'Your turn' : `${name(turn)}’s turn`}
@@ -961,24 +946,24 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
         </div>
         {endsAt ? (
           <>
-            <Big>Name {n}: {cat}</Big>
-            <Timer endsAt={endsAt} totalMs={n * 1000} />
+            <Big>Name 3: {cat}</Big>
+            <Timer endsAt={endsAt} totalMs={5000} />
           </>
         ) : order.length === 1 ? (
           <>
-            <Secret label={`Name ${n} in ${n}s`}>Ready?</Secret>
-            <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + n * 1000 })}>Start {n}s</button>
+            <Secret label="Name 3 in 5s">Ready?</Secret>
+            <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 5000 })}>Start 5s</button>
           </>
         ) : myTurn ? (
-          <Secret label={`Name ${n} in ${n}s`}>Listen to {name(mod)}</Secret>
+          <Secret label="Name 3 in 5s">Listen to {name(mod)}</Secret>
         ) : (
           <>
-            <Secret label={amMod ? `Read aloud, then start ${n}s` : 'Up next'}>
-              Name {n}: {cat}
+            <Secret label={amMod ? 'Read aloud, then start 5s' : 'Up next'}>
+              Name 3: {cat}
             </Secret>
             {amMod && (
               <Row>
-                <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + n * 1000 })}>Start {n}s</button>
+                <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 5000 })}>Start 5s</button>
                 <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => set({ co: co + 1 })}>Skip prompt</button>
               </Row>
             )}
@@ -986,8 +971,8 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
         )}
         {canJudge && (
           <Row>
-            <button className="btn btn-primary" onClick={() => nextTurn(true)}>Got {n}</button>
-            <button className="btn" onClick={() => nextTurn(false)}>Missed</button>
+            <button className="btn btn-primary" onClick={() => nextTurn(true)}>Point ✓</button>
+            <button className="btn" onClick={() => nextTurn(false)}>Missed ✗</button>
           </Row>
         )}
         <span className="muted" style={{ fontSize: 13 }}>{people.map((p) => `${you(p.identity)} ${score[p.identity] ?? 0}`).join('  ')}</span>

@@ -189,16 +189,17 @@ export const THERMO_PROMPTS: string[] = [
   'Give me a breakfast food', 'Give me an animal', 'Give me a vacation spot', 'Give me a song', 'Give me a phone app', 'Give me a dessert', 'Give me a superhero',
 ];
 
-/** Harder 5-second panic categories (all have 5+ valid answers for 5-in-5 down to 1-in-1). */
+/** Hard 5-second panic categories (3 answers in 5s, zero softballs). */
 export const NAME3: string[] = [
-  'Countries without the letter A', 'Animals that lay eggs (not birds)', 'Movies with a number in the title', 'Sports teams named after animals',
-  'Capitals in South America', 'Items banned by TSA', 'Famous bald celebrities', 'Songs with a city in the title',
-  'Four-letter body parts', 'Brands named after a real person', 'US states bordering Canada', 'Naturally purple or blue foods',
-  'Sports without a ball or puck', 'Words starting and ending with S', 'Movies released in the 1990s', 'Countries in the Southern Hemisphere',
-  'Board games without dice', 'Green vegetables', 'Disney movies without a princess', 'Things found in a toolbox',
-  'Famous inventors', 'European capitals', 'One-word movie titles', 'Animals faster than a human',
-  'Bands with a color in the name', 'Currencies other than the dollar', 'Books turned into hit shows', 'Olympic events with water',
-  'Things that melt', 'Pizza toppings that are not meat', 'Languages spoken in Asia', 'Things you plug into a wall',
+  'Countries without the letter A', 'NBA teams not ending in S', 'US states starting with M', 'Animals that lay eggs (not birds)',
+  'Movies with a number in the title', 'Four-letter body parts', 'Words with double Z', 'Songs with a city in the title',
+  'Capitals in South America', 'Items banned by TSA', 'Brands named after a real person', 'US states bordering Canada',
+  'Naturally purple or blue foods', 'Sports without a ball or puck', 'Words starting and ending with S', 'Movies released in the 1990s',
+  'Countries in the Southern Hemisphere', 'Board games without dice', 'Disney movies without a princess', 'Words with no A, E, I, O, or U',
+  'Flags with no red, white, or blue', 'Elements with a 1-letter symbol', 'Currencies other than dollar or euro', 'Bands with a color in the name',
+  'Countries that border France', 'Palindromes (4+ letters)', 'US presidents who served one term', 'Island nations',
+  'Fruits with a pit', 'Songs with a person’s name in the title', 'Landlocked countries in Europe', 'Movies where the lead dies',
+  'Things you rent but rarely buy', 'Books turned into hit shows', 'Olympic events on ice or snow', 'Famous bald celebrities',
 ];
 
 export const SOUNDS_TO_MAKE: string[] = [
