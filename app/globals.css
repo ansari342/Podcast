@@ -701,6 +701,38 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .ht-btn.s-mild.picked { background: #38BDF8; color: #082F49; border-color: #7DD3FC; box-shadow: 0 10px 26px -8px rgba(56, 189, 248, 0.55); }
 .ht-btn.s-disagree.picked { background: #F59E0B; color: #451A03; border-color: #FDE68A; box-shadow: 0 10px 26px -8px rgba(245, 158, 11, 0.55); }
 .ht-btn.s-criminal.picked { background: #E5484D; color: #fff; border-color: #FDA4AF; box-shadow: 0 10px 26px -8px rgba(229, 72, 77, 0.6); }
+
+/* ---------- Secret Number Vault Cards ---------- */
+.sn-vault {
+  width: 100%; max-width: 340px; padding: 18px 22px; border-radius: 18px;
+  background: linear-gradient(160deg, rgba(139, 92, 246, 0.16), rgba(20, 22, 32, 0.92));
+  border: 1.5px solid rgba(167, 139, 250, 0.45);
+  box-shadow: 0 16px 36px -14px rgba(139, 92, 246, 0.35);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.sn-num {
+  font-family: var(--font-head); font-size: 56px; font-weight: 800; line-height: 1;
+  letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #FFFFFF, #C4B5FD);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.sn-targets {
+  width: 100%; max-width: 680px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px;
+}
+.sn-card {
+  padding: 16px; border-radius: 16px; background: rgba(24, 27, 36, 0.88); border: 1px solid var(--line-strong);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.sn-card.cracked {
+  border-color: rgba(61, 214, 140, 0.55); background: linear-gradient(180deg, rgba(16, 185, 129, 0.16), rgba(20, 24, 30, 0.92));
+  animation: gbPop .24s ease-out;
+}
+.sn-mystery {
+  font-family: var(--font-head); font-size: 38px; font-weight: 800; line-height: 1; color: var(--muted); letter-spacing: 0.06em;
+}
+.sn-card.cracked .sn-mystery { color: #6EE7B7; letter-spacing: -0.02em; }
+.sn-misses { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.sn-miss { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(229, 72, 77, 0.14); color: #FDA4AF; text-decoration: line-through; }
 .sb-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .sb-pill.compact { font-size: 12px; }
 .sb-pill.lead { color: var(--text); }

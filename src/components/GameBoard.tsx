@@ -50,6 +50,11 @@ function initMeta(id: GameId, people: Person[]): M {
     case 'bracket': { const b = C.pick(C.BRACKETS); return { title: b.title, items: b.items }; }
     case 'two-truths': return { speaker: someone() };
     case 'hot-take': return { take: C.pick(C.HOT_TAKES) };
+    case 'secret-number': {
+      const max = 100;
+      const nums = Object.fromEntries(who.map((id) => [id, 1 + Math.floor(Math.random() * max)]));
+      return { max, nums };
+    }
   }
 }
 
@@ -238,6 +243,12 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
       const votes = s.under<string>(P + 'vote.');
       return { title: game.name, big: m.take, lines: rev ? Object.entries(votes).map(([id, v]) => `${name(id)}: ${v}`) : [] };
     }
+    case 'secret-number': {
+      const cracked = s.under<string>(P + 'rev.');
+      const nums: Record<string, number> = m.nums ?? {};
+      const lines = people.map((p) => `${p.name}: ${cracked[p.identity] ? nums[p.identity] : '???'}`);
+      return { title: `${game.name} (1 to ${m.max ?? 100})`, big: 'Ask questions to crack the number', lines };
+    }
     default: return { title: game.name, big: '', lines: [] };
   }
 }
@@ -269,7 +280,7 @@ const GAME_THEME: Record<GameId, string> = {
   'imposter': 'mystery', 'imposter-question': 'mystery', 'guess-who-what': 'mystery', 'guess-the-sound': 'mystery', 'tell-me-without': 'mystery',
   'fifth-grader': 'classroom',
   'higher-lower': 'duel', 'blind-ranking': 'duel', 'tier-list': 'duel', 'snake-draft': 'duel', 'name-3-in-5': 'duel', 'trivia': 'duel', 'most-likely-to': 'duel',
-  'wavelength': 'wavelength', 'bracket': 'bracket', 'two-truths': 'noir', 'hot-take': 'heat',
+  'wavelength': 'wavelength', 'bracket': 'bracket', 'two-truths': 'noir', 'hot-take': 'heat', 'secret-number': 'mystery',
 };
 
 function rarityBadge(pts: number | null) {
@@ -1093,6 +1104,13 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
 
     case 'hot-take': {
       body = <HotTake store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} revealed={revealed} onReveal={reveal} amHost={amHost} again={() => again()} />; break;
+    }
+
+    case 'secret-number': {
+      const cracked = under<string>('rev.');
+      const byGuessers = Object.values(cracked).filter((by) => by && by !== 'self');
+      if (byGuessers.length) winners = [...new Set(byGuessers)];
+      body = <SecretNumber store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} again={() => startGame(store, 'secret-number', people, { host: m.host, max: m.max ?? 100, nums: Object.fromEntries(who.map((id) => [id, 1 + Math.floor(Math.random() * (m.max ?? 100))])) })} />; break;
     }
   }
 
@@ -2481,5 +2499,109 @@ function HotTake({ store, P, m, me, people, name, setM, revealed, onReveal, amHo
         <button className="btn btn-primary" onClick={again}>Next take</button>
       </>
     )}
+  </>);
+}
+
+/* ---------------- Secret Number (G35) ---------------- */
+
+const SN_RANGES = [20, 50, 100, 1000] as const;
+
+function SecretNumber({ store, P, m, me, people, name, setM, again }: {
+  store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string;
+  setM: (patch: M) => void; again: () => void;
+}) {
+  const [hidden, setHidden] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
+  const who = people.map((p) => p.identity);
+  const max: number = m.max ?? 100;
+  const nums: Record<string, number> = m.nums ?? {};
+  const myNum = nums[me];
+  const cracked = store.under<string>(P + 'rev.');
+  const misses = store.under<number[]>(P + 'miss.');
+  const untouched = Object.keys(cracked).length === 0 && Object.keys(misses).length === 0;
+  const others = people.filter((p) => p.identity !== me);
+  const allCracked = others.length > 0 && others.every((p) => !!cracked[p.identity]);
+
+  const setRange = (nextMax: number) => {
+    const nextNums = Object.fromEntries(who.map((id) => [id, 1 + Math.floor(Math.random() * nextMax)]));
+    setM({ max: nextMax, nums: nextNums });
+  };
+
+  const tryGuess = (targetId: string) => {
+    const raw = (drafts[targetId] ?? '').trim();
+    const n = Math.floor(Number(raw));
+    if (!raw || !Number.isFinite(n)) return;
+    setDrafts((d) => ({ ...d, [targetId]: '' }));
+    if (n === nums[targetId]) {
+      set({ [`rev.${targetId}`]: me });
+    } else {
+      const prev = misses[targetId] ?? [];
+      if (!prev.includes(n)) set({ [`miss.${targetId}`]: [...prev, n] });
+    }
+  };
+
+  return (<>
+    {untouched && (
+      <div className="gb-modbar">
+        <span className="muted" style={{ fontSize: 12, marginRight: 4 }}>Range</span>
+        {SN_RANGES.map((r) => (
+          <button key={r} type="button" className="gb-chip-btn" aria-pressed={max === r} onClick={() => setRange(r)}>
+            1 to {r}
+          </button>
+        ))}
+      </div>
+    )}
+
+    {/* ONLY this player sees their own secret number */}
+    {myNum !== undefined && (
+      <div className="sn-vault">
+        <div className="gb-secret-head" style={{ width: '100%' }}>
+          <span>Your number (1 to {max})</span>
+          <button type="button" className="gb-mini-btn" onClick={() => setHidden((h) => !h)}>
+            <Icon name={hidden ? 'eye' : 'eyeOff'} size={13} />{hidden ? 'Show' : 'Hide'}
+          </button>
+        </div>
+        <div className="sn-num">{hidden ? '•••' : myNum}</div>
+        {cracked[me]
+          ? <span className="chip" style={{ color: 'var(--good)' }}>Revealed{cracked[me] !== 'self' ? ` by ${name(cracked[me])}` : ''}</span>
+          : <button type="button" className="btn btn-ghost" style={{ minHeight: 28, fontSize: 12 }} onClick={() => set({ [`rev.${me}`]: 'self' })}>Reveal mine</button>}
+      </div>
+    )}
+
+    {/* Other players' numbers stay completely hidden until guessed or self-revealed */}
+    <div className="sn-targets">
+      {others.map((p) => {
+        const isOpen = !!cracked[p.identity];
+        const wrong = misses[p.identity] ?? [];
+        const val = drafts[p.identity] ?? '';
+        return (
+          <div key={p.identity} className={`sn-card${isOpen ? ' cracked' : ''}`}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14 }}>
+              <span className="host-dot" style={{ background: hostColor(p.name, p.identity) }} />
+              <strong>{p.name}</strong>
+            </div>
+            <div className="sn-mystery">{isOpen ? nums[p.identity] : '???'}</div>
+            {wrong.length > 0 && !isOpen && (
+              <div className="sn-misses">
+                {wrong.slice(-8).map((w) => <span key={w} className="sn-miss">{w}</span>)}
+              </div>
+            )}
+            {isOpen ? (
+              <span className="muted" style={{ fontSize: 12 }}>{cracked[p.identity] === 'self' ? 'Revealed' : `Guessed by ${cracked[p.identity] === me ? 'you' : name(cracked[p.identity])}`}</span>
+            ) : (
+              <form onSubmit={(e) => { e.preventDefault(); tryGuess(p.identity); }} style={{ display: 'flex', gap: 6, width: '100%' }}>
+                <input className="input" inputMode="numeric" placeholder={`1 to ${max}`} value={val}
+                  onChange={(e) => setDrafts((d) => ({ ...d, [p.identity]: e.target.value }))}
+                  style={{ flex: 1, minWidth: 0, minHeight: 38, textAlign: 'center' }} />
+                <button className="btn btn-primary" style={{ minHeight: 38, padding: '0 14px' }} disabled={!val.trim()}>Guess</button>
+              </form>
+            )}
+          </div>
+        );
+      })}
+    </div>
+
+    {(allCracked || cracked[me]) && <button className="btn btn-primary" onClick={again}>New numbers</button>}
   </>);
 }
