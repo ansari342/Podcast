@@ -189,17 +189,18 @@ export const THERMO_PROMPTS: string[] = [
   'Give me a breakfast food', 'Give me an animal', 'Give me a vacation spot', 'Give me a song', 'Give me a phone app', 'Give me a dessert', 'Give me a superhero',
 ];
 
-/** Hard 5-second panic categories (3 answers in 5s, zero softballs). */
+/** Comedy-first 5-second prompts: instant to grasp, hilarious panicked answers under a 5s clock. */
 export const NAME3: string[] = [
-  'Countries without the letter A', 'NBA teams not ending in S', 'US states starting with M', 'Animals that lay eggs (not birds)',
-  'Movies with a number in the title', 'Four-letter body parts', 'Words with double Z', 'Songs with a city in the title',
-  'Capitals in South America', 'Items banned by TSA', 'Brands named after a real person', 'US states bordering Canada',
-  'Naturally purple or blue foods', 'Sports without a ball or puck', 'Words starting and ending with S', 'Movies released in the 1990s',
-  'Countries in the Southern Hemisphere', 'Board games without dice', 'Disney movies without a princess', 'Words with no A, E, I, O, or U',
-  'Flags with no red, white, or blue', 'Elements with a 1-letter symbol', 'Currencies other than dollar or euro', 'Bands with a color in the name',
-  'Countries that border France', 'Palindromes (4+ letters)', 'US presidents who served one term', 'Island nations',
-  'Fruits with a pit', 'Songs with a person’s name in the title', 'Landlocked countries in Europe', 'Movies where the lead dies',
-  'Things you rent but rarely buy', 'Books turned into hit shows', 'Olympic events on ice or snow', 'Famous bald celebrities',
+  'Terrible things to say on a first date', 'Things you should never say to a cop', 'Reasons to get kicked out of a Walmart', 'Animals you think you could beat in a fight',
+  'Celebrities you think you could beat in a fight', 'Terrible names for a baby', 'Bad excuses for missing a friend’s wedding', 'Awful gifts to get your mom',
+  'Things you do when nobody is watching', 'Things you never want to hear from your doctor', 'Things you never want to hear a pilot say', 'Lies everyone tells on a résumé',
+  'Things you should never bring to a job interview', 'Weird places to fall asleep', 'Things that would ruin a wedding', 'Terrible superpowers to be stuck with',
+  'Excuses to leave a party early', 'Things that make you look instantly guilty', 'Worst foods to eat on a first date', 'Bad things to yell in a quiet library',
+  'Signs someone is secretly rich', 'Signs someone is definitely broke', 'Things to grab first in a zombie apocalypse', 'Bad places to run into your ex',
+  'Weird things to keep in your car trunk', 'Petty reasons to unfollow someone', 'Things that instantly make someone unattractive', 'Bad things to say right before surgery',
+  'Things people brag about that nobody cares about', 'Reasons to get fired on day one', 'Things people pretend to like to seem classy', 'Bad things to put on a dating profile',
+  'Things you would do if invisible for an hour', 'Dumb ways to spend $10,000 in one day', 'Things that feel illegal but are legal', 'Worst places to run out of gas',
+  'Things you should never borrow from a friend', 'Weird hobbies to bring up on a first date', 'Things your parents still yell at you about', 'Reasons to break up over text',
 ];
 
 export const SOUNDS_TO_MAKE: string[] = [

@@ -5,7 +5,7 @@ export type GameId =
   | 'imposter' | 'imposter-question' | 'tier-list' | 'fast-money' | 'blind-ranking' | 'auction-draft' | 'snake-draft'
   | 'most-likely-to' | 'red-green-flag' | 'higher-lower' | 'trivia' | 'thermostat' | 'thermostat-questions'
   | 'name-3-in-5' | 'guess-the-sound' | 'tell-me-without' | 'guess-the-price' | 'family-feud' | 'fifth-grader' | 'fast-money-mod' | 'fifteen' | 'rare-air' | 'guess-who-what'
-  | 'wavelength' | 'hot-take' | 'two-truths' | 'bracket';
+  | 'wavelength' | 'hot-take' | 'two-truths' | 'bracket' | 'secret-number';
 
 export type GameCategory = 'party' | 'draft' | 'gameshow' | 'quick';
 
@@ -18,6 +18,8 @@ export type Game = {
 };
 
 export const GAMES: Game[] = [
+  { id: 'secret-number', code: 'G35', name: 'Secret Number', line: 'Ask questions to crack their number', min: 2, boardOnRecording: true, layout: 'spotlight', category: 'party',
+    rules: { 2: 'Each player gets a private secret number only they can see. Take turns asking questions aloud to figure out the other player’s number.', 3: 'Everyone gets a private secret number only they can see. Ask questions aloud to crack each other’s numbers.' } },
   { id: 'wavelength', code: 'G31', name: 'Wavelength', line: 'Hit the hidden dial target', min: 2, boardOnRecording: true, layout: 'board', category: 'gameshow',
     rules: { 2: 'One player sees the secret target on the spectrum and gives one clue aloud. The other drags the dial needle as close as possible.', 3: 'One player gives a clue for the hidden target. The other two place their needles on the dial. Closest scores up to 4 points.' } },
   { id: 'bracket', code: 'G32', name: 'Bracket', line: '8-seed knockout tournament', min: 1, boardOnRecording: true, layout: 'board', category: 'draft',
