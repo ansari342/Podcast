@@ -189,17 +189,17 @@ export const THERMO_PROMPTS: string[] = [
   'Give me a breakfast food', 'Give me an animal', 'Give me a vacation spot', 'Give me a song', 'Give me a phone app', 'Give me a dessert', 'Give me a superhero',
 ];
 
-/** Hard 5-second panic categories (3 answers in 5s, zero softballs). */
+/** Goldilocks 5-second categories: instant to understand, tricky under a 5s clock, zero trivia walls. */
 export const NAME3: string[] = [
-  'Countries without the letter A', 'NBA teams not ending in S', 'US states starting with M', 'Animals that lay eggs (not birds)',
-  'Movies with a number in the title', 'Four-letter body parts', 'Words with double Z', 'Songs with a city in the title',
-  'Capitals in South America', 'Items banned by TSA', 'Brands named after a real person', 'US states bordering Canada',
-  'Naturally purple or blue foods', 'Sports without a ball or puck', 'Words starting and ending with S', 'Movies released in the 1990s',
-  'Countries in the Southern Hemisphere', 'Board games without dice', 'Disney movies without a princess', 'Words with no A, E, I, O, or U',
-  'Flags with no red, white, or blue', 'Elements with a 1-letter symbol', 'Currencies other than dollar or euro', 'Bands with a color in the name',
-  'Countries that border France', 'Palindromes (4+ letters)', 'US presidents who served one term', 'Island nations',
-  'Fruits with a pit', 'Songs with a person’s name in the title', 'Landlocked countries in Europe', 'Movies where the lead dies',
-  'Things you rent but rarely buy', 'Books turned into hit shows', 'Olympic events on ice or snow', 'Famous bald celebrities',
+  'Excuses for being late', 'Things you forget to pack', 'Famous duos', 'Famous movie villains',
+  'Countries starting with S', 'US states starting with M', 'Countries in South America', 'European capitals',
+  'Movies with a number in the title', 'Pixar movies', 'Famous TV sitcoms', 'Superheroes without superpowers',
+  'Foods you eat with a spoon', 'Yellow foods', 'Purple foods', 'Fruits with a pit',
+  'Types of pasta', 'Fast food items that are not burgers', 'Animals that live in the desert', 'Animals with stripes or spots',
+  'Sports played without a ball', 'Board games without dice', 'Things banned on airplanes', 'Things in a car glovebox',
+  'Things you find in a hotel room', 'Things in a gym bag', 'Things you can rent', 'Things you only use once',
+  'Things people lie about', 'Things people collect', 'Things people drop and break', 'Things with wheels (not cars)',
+  'Brands named after a real person', 'Famous bald celebrities', 'Songs with a place in the title', 'Words starting with Q',
 ];
 
 export const SOUNDS_TO_MAKE: string[] = [
