@@ -1,52 +1,174 @@
 /**
- * Fast Money (G3) survey data. On the real show, points come from polling 100–200 people. We don't have a poll, so
- * each question carries a hand-estimated "200 people surveyed" board, and every game re-rolls the counts around those
- * estimates (simulateSurvey) so no two games score the same. A guess earns the points of the survey answer it matches;
- * an answer nobody on the board gave scores 0 (the asker can change any score).
+ * Fast Money & Family Feud survey bank.
+ * Authentic 100-person scale (top answers ~24–38 pts, never 85-point gimmes) with split-opinion,
+ * harder questions so hitting 200 across two players (or 140 solo) actually takes sharp instincts.
  */
 export type SurveyAnswer = { a: string; n: number; alt?: string[] };
 export type Survey = { q: string; answers: SurveyAnswer[] };
-export const SURVEY_SIZE = 200;
+export const SURVEY_SIZE = 100;
 
 const S = (q: string, answers: [string, number, string[]?][]): Survey => ({ q, answers: answers.map(([a, n, alt]) => ({ a, n, alt })) });
 
 export const SURVEYS: Survey[] = [
-  S('Name something people do right after waking up', [['Check phone', 58, ['phone', 'look at phone', 'scroll', 'social media', 'instagram', 'tiktok', 'check email', 'email', 'emails']], ['Use the bathroom', 38, ['bathroom', 'pee', 'toilet', 'restroom', 'go to the bathroom']], ['Brush teeth', 30, ['teeth', 'brush']], ['Drink coffee', 22, ['coffee', 'make coffee']], ['Stretch', 12, ['yawn']], ['Shower', 10, ['take a shower', 'wash face']], ['Make the bed', 6, ['bed']], ['Pray', 6, ['prayer', 'fajr']]]),
-  S('Name a reason you’d be late to work', [['Traffic', 70, ['accident', 'car accident', 'road work']], ['Overslept', 55, ['slept in', 'alarm', 'woke up late', 'sleep', 'snooze', 'alarm didnt go off']], ['Car trouble', 18, ['car broke down', 'flat tire', 'flat', 'car', 'gas', 'no gas']], ['Kids', 12, ['children', 'school drop off', 'kid', 'son', 'daughter']], ['Weather', 8, ['snow', 'rain', 'storm']], ['Train delay', 7, ['train', 'bus', 'subway', 'bart', 'transit']], ['Hangover', 5, ['hungover', 'drunk']]]),
-  S('Name something you bring to the beach', [['Towel', 62, ['beach towel']], ['Sunscreen', 45, ['sunblock', 'spf', 'lotion', 'suntan lotion']], ['Umbrella', 22, ['shade', 'parasol']], ['Chair', 14, ['beach chair', 'chairs']], ['Cooler', 12, ['drinks', 'snacks', 'food', 'water']], ['Swimsuit', 10, ['bathing suit', 'trunks', 'bikini', 'swim trunks']], ['Sunglasses', 8, ['shades']], ['Ball', 5, ['frisbee', 'volleyball', 'football']]]),
-  S('Name a food people eat with their hands', [['Pizza', 50], ['Burger', 40, ['hamburger', 'cheeseburger']], ['Sandwich', 20, ['sub', 'hoagie']], ['Wings', 18, ['chicken wings', 'fried chicken', 'chicken', 'drumstick']], ['Tacos', 16, ['taco', 'burrito']], ['Fries', 14, ['french fries', 'chips']], ['Hot dog', 10, ['hotdog']], ['Ribs', 6]]),
-  S('Name a famous superhero', [['Superman', 55, ['super man', 'clark kent']], ['Spider-Man', 50, ['spiderman', 'spider man', 'spidey', 'peter parker']], ['Batman', 40, ['bat man', 'bruce wayne']], ['Iron Man', 15, ['ironman', 'tony stark']], ['Wonder Woman', 8], ['Captain America', 7, ['cap']], ['Hulk', 5, ['the hulk', 'incredible hulk']], ['Thor', 4]]),
-  S('Name something people are afraid of', [['Spiders', 50, ['bugs', 'insects', 'cockroach']], ['Heights', 38, ['falling']], ['Snakes', 28], ['Death', 18, ['dying']], ['Clowns', 12], ['The dark', 12, ['dark', 'darkness']], ['Flying', 10, ['planes', 'airplane']], ['Public speaking', 7, ['speaking', 'speeches']]]),
-  S('Name a place people go on a first date', [['Restaurant', 70, ['dinner', 'food', 'lunch']], ['Movies', 50, ['movie theater', 'cinema', 'movie', 'theater']], ['Coffee shop', 20, ['coffee', 'cafe', 'starbucks']], ['Park', 12, ['walk']], ['Bar', 10, ['drinks', 'club']], ['Bowling', 6, ['bowling alley']], ['Beach', 5], ['Mini golf', 4, ['putt putt']]]),
-  S('Name something you find in a wallet', [['Money', 60, ['cash', 'bills', 'dollars']], ['Credit card', 48, ['card', 'cards', 'debit card', 'bank card']], ['Driver’s license', 40, ['license', 'id', 'id card', 'drivers license']], ['Pictures', 12, ['photo', 'photos', 'picture']], ['Receipts', 10, ['receipt']], ['Gift card', 5, ['gift cards']], ['Coins', 4, ['change']]]),
-  S('Name a popular pizza topping', [['Pepperoni', 85], ['Sausage', 25], ['Mushrooms', 22], ['Cheese', 14, ['extra cheese']], ['Pineapple', 12], ['Onions', 8, ['onion']], ['Olives', 6, ['black olives']], ['Peppers', 5, ['green peppers', 'bell peppers', 'jalapenos']]]),
-  S('Name a sport played with a ball', [['Basketball', 55], ['Football', 50], ['Baseball', 35], ['Soccer', 25], ['Tennis', 8], ['Volleyball', 5], ['Golf', 4]]),
-  S('Name something people lose all the time', [['Keys', 82, ['car keys', 'key']], ['Phone', 36, ['cell phone']], ['Glasses', 15, ['sunglasses']], ['Wallet', 14, ['purse']], ['Remote', 12, ['tv remote', 'remote control']], ['Socks', 8], ['Pen', 5, ['pens']], ['Their mind', 3, ['mind', 'sanity']]]),
-  S('Name a job that requires a uniform', [['Police officer', 55, ['police', 'cop', 'officer']], ['Nurse', 30], ['Firefighter', 25, ['fireman']], ['Military', 20, ['soldier', 'army', 'navy', 'marine']], ['Doctor', 12, ['surgeon']], ['Chef', 8, ['cook']], ['Pilot', 8, ['flight attendant']], ['Mail carrier', 6, ['mailman', 'postman', 'ups']]]),
-  S('Name an animal at the zoo', [['Lion', 50], ['Elephant', 40], ['Monkey', 30, ['ape', 'gorilla', 'chimp', 'chimpanzee']], ['Giraffe', 25], ['Tiger', 15], ['Zebra', 10], ['Bear', 8, ['panda', 'polar bear']], ['Penguin', 4]]),
-  S('Name something people do at a wedding', [['Dance', 70, ['dancing']], ['Cry', 30], ['Eat', 25, ['food', 'dinner', 'cake', 'eat cake']], ['Drink', 22, ['get drunk', 'alcohol']], ['Kiss', 12, ['kiss the bride']], ['Say vows', 8, ['vows', 'i do', 'get married']], ['Throw the bouquet', 5, ['bouquet']], ['Take pictures', 4, ['photos', 'pictures']]]),
-  S('Name a reason someone might not sleep', [['Stress', 45, ['worry', 'worried', 'anxiety']], ['Coffee', 30, ['caffeine', 'energy drink']], ['Baby', 25, ['kids', 'newborn', 'crying baby']], ['Noise', 20, ['snoring', 'loud', 'neighbors']], ['Insomnia', 15], ['Phone', 12, ['screen', 'scrolling', 'tiktok']], ['Sick', 10, ['pain', 'illness']], ['Work', 8, ['deadline']]]),
-  S('Name something people put on a burger', [['Cheese', 50], ['Ketchup', 35], ['Lettuce', 25], ['Tomato', 20], ['Pickles', 18], ['Onion', 14, ['onions']], ['Bacon', 10], ['Mustard', 8]]),
-  S('Name a famous city in Europe', [['Paris', 85], ['London', 45], ['Rome', 25], ['Barcelona', 8], ['Berlin', 7], ['Amsterdam', 6], ['Madrid', 4]]),
-  S('Name something you do at the gym', [['Lift weights', 70, ['weights', 'lift', 'lifting', 'bench', 'bench press', 'squat']], ['Run', 40, ['treadmill', 'running', 'cardio', 'jog']], ['Stretch', 12], ['Sweat', 12], ['Swim', 8, ['pool']], ['Bike', 8, ['cycle', 'spin', 'bicycle']], ['Shower', 6], ['Yoga', 5]]),
-  S('Name something you’d find in a kitchen', [['Refrigerator', 45, ['fridge']], ['Stove', 35, ['oven']], ['Knife', 20, ['knives']], ['Sink', 18], ['Microwave', 16], ['Pots and pans', 14, ['pot', 'pan', 'pots', 'pans']], ['Plates', 10, ['dishes']], ['Silverware', 6, ['spoon', 'fork', 'utensils']]]),
-  S('Name something people do on a plane', [['Sleep', 85, ['nap']], ['Read', 25, ['book']], ['Watch a movie', 25, ['movie', 'movies', 'tv', 'shows']], ['Eat', 15, ['snacks', 'food']], ['Listen to music', 10, ['music', 'headphones']], ['Drink', 10], ['Use the bathroom', 8, ['bathroom', 'pee']], ['Talk', 5]]),
-  S('Name a breakfast food', [['Eggs', 60, ['egg', 'omelette', 'scrambled eggs']], ['Pancakes', 40], ['Bacon', 25], ['Cereal', 22], ['Waffles', 12], ['Toast', 10], ['Oatmeal', 6], ['Bagel', 5]]),
-  S('Name something you need for a road trip', [['Snacks', 45, ['food']], ['Gas', 40, ['fuel']], ['Music', 25, ['playlist', 'radio']], ['Map', 20, ['gps', 'phone', 'directions', 'google maps']], ['Car', 15], ['Water', 10, ['drinks']], ['Money', 8, ['cash']], ['Friends', 5, ['company', 'people']]]),
-  S('Name something associated with Halloween', [['Candy', 65, ['chocolate']], ['Costume', 45, ['dress up']], ['Pumpkin', 35, ['jack o lantern']], ['Trick or treat', 15, ['trick or treating']], ['Ghost', 10], ['Witch', 8], ['Skeleton', 5]]),
-  S('Name a word that rhymes with “cat”', [['Hat', 60], ['Bat', 50], ['Rat', 30], ['Mat', 15], ['Sat', 8], ['Fat', 8], ['Pat', 5]]),
-  S('Name something people do when they’re nervous', [['Bite nails', 60, ['nails', 'nail biting', 'bite fingernails']], ['Sweat', 40], ['Shake', 20, ['tremble', 'fidget', 'shake leg']], ['Pace', 15, ['walk around']], ['Talk a lot', 12, ['ramble', 'talk']], ['Eat', 10], ['Pee', 6, ['bathroom']], ['Laugh', 5]]),
-  S('Name something that has wheels', [['Car', 90], ['Bike', 35, ['bicycle']], ['Truck', 20], ['Bus', 12], ['Skateboard', 10], ['Wheelchair', 6], ['Shopping cart', 5, ['cart']], ['Stroller', 4]]),
-  S('Name a reason to call in sick', [['Sick', 50, ['flu', 'cold', 'fever', 'covid', 'ill']], ['Hangover', 30, ['hungover']], ['Sick kid', 25, ['kids', 'child sick']], ['Tired', 18, ['exhausted']], ['Doctor’s appointment', 15, ['appointment', 'dentist', 'doctor']], ['Mental health day', 12, ['mental health']], ['Family emergency', 10, ['emergency']], ['Food poisoning', 8, ['stomach', 'stomach ache']]]),
-  S('Name something you’d see at a birthday party', [['Cake', 90], ['Balloons', 35], ['Presents', 25, ['gifts', 'gift']], ['Candles', 12], ['Party hats', 8, ['hat', 'hats']], ['Pizza', 5], ['Clown', 5]]),
-  S('Name a popular social media app', [['Instagram', 60, ['ig', 'insta']], ['TikTok', 50, ['tik tok']], ['Facebook', 30, ['fb']], ['Snapchat', 15, ['snap']], ['X', 10, ['twitter']], ['YouTube', 10], ['Reddit', 5]]),
-  S('Name something people do on vacation', [['Relax', 50, ['rest', 'chill']], ['Sleep', 30], ['Swim', 25, ['beach', 'pool']], ['Sightsee', 25, ['tour', 'explore', 'sightseeing']], ['Eat', 20, ['food']], ['Drink', 10], ['Shop', 10, ['shopping']], ['Take pictures', 6, ['photos', 'pictures']]]),
+  S('Something people lie about on a dating profile', [
+    ['Height', 28, ['tall', 'how tall']], ['Age', 21, ['old']], ['Job / income', 16, ['job', 'salary', 'money', 'work', 'career', 'income']],
+    ['Photos', 12, ['pictures', 'filters', 'old photos', 'looks']], ['Weight', 8, ['body', 'fitness']], ['Hobbies', 6, ['interests', 'active', 'travel']], ['Relationship status', 4, ['single', 'married', 'ex']],
+  ]),
+  S('Something people pretend to understand when they really do not', [
+    ['Taxes', 24, ['tax', 'filing taxes']], ['Crypto / stocks', 21, ['crypto', 'bitcoin', 'investing', 'stocks', 'finance', 'stock market']],
+    ['Politics', 15, ['government', 'economy', 'economics']], ['AI / tech', 13, ['ai', 'technology', 'computers', 'coding']],
+    ['Wine / coffee', 9, ['wine', 'espresso', 'whiskey']], ['Sports rules', 7, ['sports', 'offside', 'football']], ['Modern art', 5, ['art']],
+  ]),
+  S('A reason you would immediately walk out of a restaurant', [
+    ['Bugs / pests', 28, ['roach', 'cockroach', 'rat', 'mouse', 'flies', 'bugs']], ['Rude staff', 22, ['rude waiter', 'rude', 'bad service', 'service']],
+    ['Long wait', 16, ['wait', 'slow', 'crowded', 'line']], ['Bad smell', 12, ['smell', 'stink', 'odor']],
+    ['Too expensive', 9, ['prices', 'price', 'menu prices', 'expensive']], ['Dirty tables', 6, ['dirty', 'unclean', 'filthy']], ['Too loud', 3, ['noise', 'loud']],
+  ]),
+  S('A terrible gift to receive from your partner', [
+    ['Cleaning appliance', 25, ['vacuum', 'mop', 'broom', 'iron', 'cleaning']], ['Gym membership', 22, ['gym', 'workout', 'weights']],
+    ['Scale', 14, ['weighing scale', 'bathroom scale']], ['Socks / underwear', 12, ['socks', 'underwear']],
+    ['Nothing / forgot', 10, ['nothing', 'cash', 'gift card']], ['Regifted item', 7, ['regift', 'used']], ['Self-help book', 5, ['book', 'diet book']],
+  ]),
+  S('Something you never want to hear a pilot say', [
+    ['Engine trouble', 27, ['engine', 'engine failure', 'mechanical', 'problem']], ['We are going down', 21, ['crash', 'brace', 'emergency', 'mayday']],
+    ['Out of fuel', 15, ['fuel', 'gas', 'low fuel']], ['Lost / wrong way', 12, ['lost', 'wrong airport', 'missed']],
+    ['Turning back', 10, ['turn around', 'divert', 'delay']], ['First time flying', 7, ['first flight', 'new', 'rookie']], ['Severe turbulence', 4, ['turbulence', 'storm']],
+  ]),
+  S('An excuse people use to cancel plans last minute', [
+    ['Sick', 31, ['not feeling well', 'headache', 'stomach', 'ill', 'migraine']], ['Family emergency', 21, ['emergency', 'family']],
+    ['Stuck at work', 15, ['work', 'overtime', 'boss', 'meeting']], ['Tired', 12, ['exhausted', 'fell asleep', 'sleep']],
+    ['Car trouble', 8, ['car', 'flat tire', 'traffic']], ['Bad weather', 5, ['rain', 'snow', 'weather']], ['Forgot', 3, ['double booked']],
+  ]),
+  S('A skill everyone thinks they are better at than they actually are', [
+    ['Driving', 33, ['drive', 'parallel parking']], ['Singing', 20, ['sing']], ['Cooking', 15, ['cook']],
+    ['Dancing', 11, ['dance']], ['Fighting', 8, ['fight', 'self defense']], ['Giving advice', 6, ['advice', 'listening']], ['Reading people', 4, ['lying', 'judging']],
+  ]),
+  S('Something people hoard even though they never use it', [
+    ['Old cables', 24, ['cables', 'chargers', 'wires', 'cords']], ['Plastic bags', 22, ['bags', 'grocery bags', 'tote bags']],
+    ['Old clothes', 17, ['clothes', 'shirts', 'shoes']], ['Condiment packets', 12, ['sauces', 'ketchup', 'napkins', 'packets']],
+    ['Cardboard boxes', 9, ['boxes', 'amazon boxes']], ['Mugs / tumblers', 7, ['mugs', 'cups', 'water bottles']], ['Books / magazines', 5, ['books', 'receipts']],
+  ]),
+  S('A place you would hate to run into your boss', [
+    ['Job interview', 27, ['interview', 'competitor']], ['Bar / club', 22, ['bar', 'club', 'nightclub', 'drunk']],
+    ['Beach / pool', 14, ['beach', 'pool', 'vacation']], ['Doctor / therapy', 12, ['doctor', 'therapist', 'hospital', 'clinic']],
+    ['Date / restaurant', 10, ['date', 'tinder', 'dinner']], ['Casino', 6, ['gambling']], ['Gym / locker room', 5, ['gym', 'sauna', 'bathroom']],
+  ]),
+  S('Something that instantly ruins a movie in a theater', [
+    ['Talking', 29, ['loud people', 'whispering', 'chatting']], ['Phone screen', 24, ['phone', 'texting', 'bright screen', 'ringing']],
+    ['Crying baby', 18, ['baby', 'kids', 'crying']], ['Kicking seat', 12, ['seat', 'feet']],
+    ['Loud eating', 7, ['chewing', 'popcorn', 'crunching']], ['Tall person in front', 5, ['tall person', 'blocked view']], ['Spoilers', 3, ['spoiling']],
+  ]),
+  S('Something people do in the car when they think nobody is watching', [
+    ['Pick their nose', 34, ['nose', 'booger']], ['Sing loudly', 26, ['sing', 'karaoke', 'rap']],
+    ['Talk to themselves', 14, ['talk', 'practice argument', 'yell']], ['Dance', 9, ['headbang']],
+    ['Eat messily', 7, ['eat', 'fast food']], ['Fix hair / makeup', 5, ['makeup', 'mirror']], ['Curse / road rage', 3, ['swear', 'yell at drivers']],
+  ]),
+  S('Something you buy with good intentions and never use', [
+    ['Gym membership', 27, ['gym', 'treadmill', 'weights', 'exercise equipment']], ['Fresh produce', 20, ['vegetables', 'salad', 'fruit', 'groceries']],
+    ['Books', 16, ['book', 'kindle']], ['Kitchen gadget', 12, ['blender', 'air fryer', 'juicer', 'instant pot']],
+    ['Planner / journal', 9, ['planner', 'notebook', 'journal']], ['Musical instrument', 7, ['guitar', 'piano']], ['Clothes with tags', 5, ['clothes', 'shoes']],
+  ]),
+  S('A subtle sign someone is secretly rich', [
+    ['No logos / quiet luxury', 24, ['clothes', 'plain clothes', 'tailored', 'shoes', 'watch']], ['Never checks prices', 22, ['prices', 'menu', 'tips well', 'picks up check']],
+    ['Lots of free time', 16, ['free time', 'doesnt work', 'travels', 'travel']], ['Nice watch', 13, ['watch', 'rolex']],
+    ['Great teeth / skin', 9, ['teeth', 'skin', 'grooming']], ['Old reliable car', 7, ['car', 'understated car']], ['Calm / unbothered', 5, ['calm', 'relaxed']],
+  ]),
+  S('Something that always goes wrong right before a big event', [
+    ['Pimple / breakout', 26, ['pimple', 'acne', 'zit', 'bad hair']], ['Stain on outfit', 22, ['stain', 'spill', 'rip', 'wardrobe']],
+    ['Traffic / late', 16, ['traffic', 'flight delay', 'late']], ['Get sick', 13, ['sick', 'cold', 'fever', 'headache']],
+    ['Bad weather', 9, ['rain', 'weather', 'storm']], ['Phone dies', 6, ['phone', 'battery']], ['Someone cancels', 4, ['cancel', 'flake']],
+  ]),
+  S('An item you should never borrow from a friend', [
+    ['Toothbrush', 28], ['Underwear', 22, ['clothes', 'swimsuit']], ['Money', 18, ['cash', 'loan']],
+    ['Car', 12], ['Razor', 8, ['shaver']], ['Deodorant', 5], ['Earbuds', 3, ['airpods', 'headphones']],
+  ]),
+  S('A reason people wake up in the middle of the night', [
+    ['Bathroom', 32, ['pee', 'toilet']], ['Bad dream', 19, ['nightmare', 'dream']], ['Thirsty', 14, ['water', 'dry mouth']],
+    ['Noise', 12, ['sound', 'dog', 'snoring', 'alarm']], ['Too hot / cold', 9, ['hot', 'sweating', 'cold', 'temperature']],
+    ['Stress / overthinking', 7, ['anxiety', 'stress', 'worry']], ['Check phone', 4, ['phone', 'time']],
+  ]),
+  S('Something people judge you for within 5 seconds of entering your home', [
+    ['Smell', 27, ['odor', 'scent', 'stink']], ['Cleanliness / clutter', 25, ['mess', 'clean', 'dirty', 'clutter', 'dishes']],
+    ['Bathroom', 15, ['toilet', 'towels']], ['Shoes on or off', 11, ['shoes', 'carpet']],
+    ['Decor / furniture', 9, ['couch', 'decor', 'tv', 'art']], ['Lighting', 5, ['lights', 'dark']], ['Pets', 4, ['dog', 'cat', 'pet hair']],
+  ]),
+  S('A job that sounds fun until you actually have to do it', [
+    ['Game tester', 23, ['video games', 'streamer', 'youtuber', 'influencer']], ['Chef / baker', 20, ['chef', 'restaurant', 'cook', 'bartender']],
+    ['Flight attendant', 16, ['pilot', 'travel']], ['Actor / musician', 13, ['actor', 'famous', 'model', 'dj']],
+    ['Zookeeper / vet', 10, ['vet', 'dog walker', 'animals']], ['Event planner', 7, ['wedding planner']], ['Barista / coffee shop', 5, ['barista']],
+  ]),
+  S('Something people complain about even though it is free', [
+    ['Wi-Fi', 31, ['wifi', 'internet']], ['Weather', 20, ['rain', 'heat', 'cold']], ['Free food / samples', 16, ['food', 'office food', 'samples', 'pizza']],
+    ['Parking', 11, ['free parking']], ['Apps / ads', 9, ['youtube', 'ads', 'social media', 'software']], ['Shipping', 6, ['slow shipping']], ['Advice', 4],
+  ]),
+  S('Something you check twice before leaving the house', [
+    ['Stove / oven', 27, ['stove', 'oven', 'burners']], ['Door locked', 24, ['lock', 'locks', 'front door']],
+    ['Keys', 18, ['car keys']], ['Phone', 12], ['Wallet', 9], ['Lights / iron', 5, ['lights', 'curling iron', 'straightener']], ['Fly / outfit', 3, ['zipper', 'mirror']],
+  ]),
+  S('A food that is way harder to eat neatly than it should be', [
+    ['Tacos', 26, ['taco', 'hard taco', 'burrito']], ['Ribs', 21, ['bbq ribs']], ['Wings', 17, ['chicken wings']],
+    ['Spaghetti', 14, ['pasta', 'noodles', 'ramen']], ['Burger', 9, ['sloppy joe', 'sandwich']], ['Corn on the cob', 6, ['corn']], ['Crab / lobster', 4, ['shellfish', 'mango']],
+  ]),
+  S('Something people immediately do when the Wi-Fi goes out', [
+    ['Restart router', 32, ['router', 'unplug', 'reset']], ['Check phone data', 22, ['phone', 'cellular', '4g', '5g', 'hotspot']],
+    ['Refresh page', 16, ['refresh', 'reload', 'reconnect']], ['Ask others', 11, ['ask', 'yell', 'text']],
+    ['Stare at wall', 8, ['nothing', 'wait', 'pace']], ['Play dino game', 5, ['chrome game', 'offline game']], ['Call provider', 3, ['isp', 'comcast']],
+  ]),
+  S('A telltale sign someone is about to quit their job', [
+    ['Stops caring', 26, ['quiet quitting', 'slacking', 'lazy', 'bare minimum']], ['Takes lots of PTO', 21, ['sick days', 'pto', 'vacation', 'interviews', 'appointments']],
+    ['Clears their desk', 17, ['desk', 'packing', 'personal items']], ['Dresses nicer', 13, ['suit', 'dressed up']],
+    ['Updates LinkedIn', 10, ['linkedin', 'resume']], ['Secret phone calls', 7, ['phone calls', 'whispering']], ['Sudden good mood', 4, ['happy', 'smiling']],
+  ]),
+  S('Something people always underestimate the cost of', [
+    ['Weddings', 25, ['wedding']], ['Groceries / food', 20, ['groceries', 'food', 'eating out']], ['Home repairs', 17, ['house', 'renovation', 'plumber', 'furniture', 'rugs']],
+    ['Kids / childcare', 14, ['kids', 'baby', 'daycare']], ['Car repairs', 10, ['car', 'tires', 'insurance']], ['Medical bills', 7, ['hospital', 'dentist', 'healthcare']], ['Travel / flights', 4, ['vacation', 'hotel']],
+  ]),
+  S('Something you would be embarrassed to have in your search history', [
+    ['Simple spelling', 27, ['spelling', 'basic math', 'word meaning', 'dumb question']], ['Medical symptoms', 22, ['symptoms', 'webmd', 'rash', 'health']],
+    ['Stalking an ex', 18, ['ex', 'crush', 'old friend']], ['How to do basic tasks', 13, ['how to', 'boil water', 'tie tie']],
+    ['Weird rabbit holes', 9, ['conspiracy', 'celebrity gossip', 'net worth']], ['Checking own name', 6, ['myself', 'own name']], ['Explicit stuff', 3],
+  ]),
+  S('Something that feels illegal even though it is completely legal', [
+    ['Leaving a store without buying', 35, ['not buying', 'walking out', 'empty handed']], ['Driving next to a cop', 21, ['cop', 'police']],
+    ['Turning on car dome light', 15, ['car light', 'interior light']], ['Taking free samples', 10, ['samples', 'extra napkins']],
+    ['Calling in sick when fine', 8, ['sick day', 'mental health day']], ['Going to movies alone', 5, ['alone']], ['Using restroom without buying', 4, ['bathroom']],
+  ]),
+  S('A reason someone might suddenly start working out', [
+    ['Breakup', 31, ['ex', 'divorce', 'heartbreak']], ['Upcoming vacation / wedding', 22, ['vacation', 'beach', 'wedding', 'summer']],
+    ['Health scare', 16, ['doctor', 'health', 'scare']], ['New Year resolution', 13, ['new year', 'january']],
+    ['Bad photo of themselves', 9, ['photo', 'picture', 'mirror', 'clothes tight']], ['Crush / dating', 5, ['crush', 'date']], ['Peer pressure', 2, ['friends']],
+  ]),
+  S('Something people lose patience with almost instantly', [
+    ['Slow Wi-Fi', 29, ['internet', 'buffering', 'loading', 'slow computer']], ['Slow walkers', 21, ['walking', 'slow drivers', 'traffic']],
+    ['Customer service hold', 16, ['hold', 'automated phone', 'customer service']], ['Ads / popups', 13, ['ads', 'commercials']],
+    ['Long lines', 10, ['waiting', 'line', 'checkout']], ['Late people', 6, ['being late']], ['Tangled cords', 3, ['cords', 'headphones']],
+  ]),
+  S('Something you never want to run out of on a trip', [
+    ['Phone battery', 26, ['battery', 'charger', 'power']], ['Money / card', 23, ['money', 'cash', 'credit card']],
+    ['Underwear / socks', 16, ['underwear', 'clothes', 'socks']], ['Water', 13],
+    ['Toilet paper', 9, ['tissues', 'wipes']], ['Gas', 7, ['fuel']], ['Medicine', 4, ['prescriptions', 'advil']],
+  ]),
+  S('An unwritten rule of elevator etiquette', [
+    ['Face the door', 31, ['face forward', 'front']], ['No talking', 23, ['be quiet', 'silence', 'no eye contact']],
+    ['Hold the door', 16, ['hold door']], ['Let people out first', 13, ['exit first', 'step aside']],
+    ['Do not stand too close', 9, ['personal space', 'space']], ['No farting', 4, ['smell']], ['No speakerphone', 2, ['phone']],
+  ]),
+  S('Something people lie and say they have read or seen', [
+    ['Terms and conditions', 30, ['terms', 'fine print', 'agreement']], ['Classic books', 22, ['books', 'shakespeare', 'bible', 'gatsby', '1984']],
+    ['The Godfather / famous movies', 17, ['movies', 'godfather', 'star wars', 'citizen kane']], ['News articles', 13, ['news', 'article', 'headline']],
+    ['Work emails', 9, ['emails', 'memo', 'manual']], ['Instructions', 5, ['manual', 'directions']], ['Art / documentaries', 2],
+  ]),
+  S('A terrible thing to realize halfway through a flight', [
+    ['Forgot headphones', 28, ['headphones', 'airpods', 'earbuds']], ['Forgot charger', 19, ['charger', 'dead phone']],
+    ['Forgot passport / ID', 15, ['passport', 'wallet', 'id']], ['Left stove / door unlocked', 14, ['stove', 'door', 'iron']],
+    ['Middle seat next to snorer', 10, ['bad seat', 'crying baby', 'smell']], ['Forgot medication', 7, ['medicine', 'glasses']], ['Wrong bag', 4, ['luggage']],
+  ]),
 ];
 
-/** Re-roll a question's counts around its estimates so every game is a fresh "poll" of 200 people. */
+/** Re-roll a question's counts around its estimates so every game is a fresh 100-person poll. */
 export function simulateSurvey(s: Survey, rand = Math.random): Survey {
-  const other = 6 + Math.floor(rand() * 20); // people whose answers didn't make the board
-  const w = s.answers.map((x) => x.n * (0.75 + rand() * 0.5));
+  const other = 4 + Math.floor(rand() * 12);
+  const w = s.answers.map((x) => x.n * (0.78 + rand() * 0.44));
   const sum = w.reduce((a, b) => a + b, 0);
   const answers = s.answers.map((x, i) => ({ ...x, n: Math.max(1, Math.round((w[i] / sum) * (SURVEY_SIZE - other))) }));
   return { q: s.q, answers: answers.sort((a, b) => b.n - a.n) };
@@ -58,7 +180,7 @@ export function newFastMoneyRound(count = 5, rand = Math.random): Survey[] {
   return pool.slice(0, count).map((s) => simulateSurvey(s, rand));
 }
 
-const STOP = new Set(['a', 'an', 'the', 'my', 'your', 'his', 'her', 'their', 'some']);
+const STOP = new Set(['a', 'an', 'the', 'my', 'your', 'his', 'her', 'their', 'some', 'to', 'of', 'in', 'on']);
 const sing = (w: string) => {
   if (w.length <= 3 || /(ss|us|is)$/.test(w)) return w;
   if (w.endsWith('ies')) return w.slice(0, -3) + 'y';
@@ -85,8 +207,8 @@ export function matchAnswer(guess: string | undefined | null, s: Survey): number
   const gt = g.split(' ');
   const tests: ((k: string) => boolean)[] = [
     (k) => k === g || k.replace(/ /g, '') === g.replace(/ /g, ''),
-    (k) => { const kt = k.split(' '); return kt.every((w) => gt.includes(w)); }, // "brush my teeth" ⊇ "brush teeth"
-    (k) => { const kt = k.split(' '); return g.length >= 4 && gt.every((w) => kt.includes(w)); }, // "teeth" ⊆ "brush teeth"
+    (k) => { const kt = k.split(' '); return kt.every((w) => gt.includes(w)); },
+    (k) => { const kt = k.split(' '); return g.length >= 4 && gt.every((w) => kt.includes(w)); },
     (k) => { const tol = k.length >= 8 ? 2 : k.length >= 4 ? 1 : 0; return tol > 0 && lev(g, k) <= tol; },
   ];
   for (const t of tests) { const i = keys.findIndex((ks) => ks.some(t)); if (i >= 0) return i; }

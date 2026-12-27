@@ -118,7 +118,7 @@ function Companion({ params }: { params: Promise<{ session: string }> }) {
   const fmt = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   const shell = (children: React.ReactNode) => (
-    <main className="studio" style={{ padding: 20, gap: 16, maxWidth: 520, margin: '0 auto' }}>
+    <main className="app-shell" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 520, margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><span className="brand-mark">3</span><strong style={{ fontFamily: 'var(--font-head)', fontSize: 18 }}>Phone companion</strong></div>
       {err && <span className="chip chip-warn">{err}</span>}
       {children}

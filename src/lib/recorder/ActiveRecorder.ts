@@ -151,11 +151,15 @@ function wrap(c: CanvasRenderingContext2D, text: string, x: number, y: number, m
   lines.slice(0, 3).forEach((l, i) => c.fillText(l, x, y + i * lh));
 }
 
-/** Fast Money board in the style of the show: blue panel, black answer and points boxes, totals underneath. */
+/** Fast Money / Rare Air board in the style of the show: blue (or teal/purple for Rare Air) panel, black answer & points boxes. */
 function drawFastMoney(c: CanvasRenderingContext2D, t: FmTable, x: number, y: number, w: number, h: number) {
   const g = c.createRadialGradient(x + w / 2, y + h / 2, 40, x + w / 2, y + h / 2, w * 0.7);
-  g.addColorStop(0, '#2E62D0'); g.addColorStop(0.55, '#1B3F98'); g.addColorStop(1, '#102A6E');
-  c.fillStyle = g; c.fillRect(x, y, w, h); c.strokeStyle = '#0B1D4D'; c.lineWidth = 6; c.strokeRect(x, y, w, h);
+  if (t.rare) {
+    g.addColorStop(0, '#134E4A'); g.addColorStop(0.55, '#115E59'); g.addColorStop(1, '#1E1B4B');
+  } else {
+    g.addColorStop(0, '#2563EB'); g.addColorStop(0.55, '#1D4ED8'); g.addColorStop(1, '#1E3A8A');
+  }
+  c.fillStyle = g; c.fillRect(x, y, w, h); c.strokeStyle = t.rare ? '#2DD4BF' : '#60A5FA'; c.lineWidth = 5; c.strokeRect(x, y, w, h);
   const pad = 24, colGap = 28, ptsW = 110, n = Math.max(1, t.cols.length);
   const groupW = (w - 2 * pad - colGap * (n - 1)) / n, ansW = groupW - ptsW - 10;
   const headH = 40, totH = 74, rowH = (h - 2 * pad - headH - totH) / Math.max(1, t.rows.length), boxH = rowH * 0.62;
