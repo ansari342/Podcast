@@ -228,17 +228,51 @@ const TIERS = ['S', 'A', 'B', 'C', 'D', 'F'];
 const TIER_COLORS = ['#FF6B6B', '#FFA94D', '#FFD43B', '#69DB7C', '#4DABF7', '#CC5DE8'];
 const SLOTS5 = ['1', '2', '3', '4', '5'];
 const SLOT_COLORS = ['#FFD60A', '#FF9F1C', '#35C2F2', '#A78BFA', '#FF5D8F'];
+const THERMO_COLORS = ['#0284C7', '#0EA5E9', '#14B8A6', '#22C55E', '#84CC16', '#EAB308', '#F59E0B', '#F97316', '#EF4444', '#E11D48'];
+const PRICE_BG = ['rgba(148,163,184,.18)', 'rgba(52,211,153,.18)', 'rgba(56,189,248,.18)', 'rgba(167,139,250,.2)', 'rgba(251,191,36,.24)'];
+const PRICE_FG = ['#CBD5E1', '#6EE7B7', '#7DD3FC', '#DDD6FE', '#FDE68A'];
+const GRADE_COLORS: Record<number, string> = { 1: '#4ADE80', 2: '#2DD4BF', 3: '#38BDF8', 4: '#A78BFA', 5: '#FBBF24' };
 
-function Timer({ endsAt, compact }: { endsAt?: number; compact?: boolean }) {
+const GAME_THEME: Record<GameId, string> = {
+  'rare-air': 'ocean',
+  'fast-money-mod': 'show', 'fast-money': 'show', 'family-feud': 'show',
+  'fifteen': 'money', 'guess-the-price': 'money',
+  'auction-draft': 'auction',
+  'thermostat': 'heat', 'thermostat-questions': 'heat', 'red-green-flag': 'heat',
+  'imposter': 'mystery', 'imposter-question': 'mystery', 'guess-who-what': 'mystery', 'guess-the-sound': 'mystery', 'tell-me-without': 'mystery',
+  'fifth-grader': 'classroom',
+  'higher-lower': 'duel', 'blind-ranking': 'duel', 'tier-list': 'duel', 'snake-draft': 'duel', 'name-3-in-5': 'duel', 'trivia': 'duel', 'most-likely-to': 'duel',
+};
+
+function rarityBadge(pts: number | null) {
+  if (pts === null || pts <= 0) return null;
+  if (pts >= 85) return { label: 'RARE AIR', cls: 'r-mythic' };
+  if (pts >= 60) return { label: 'DEEP CUT', cls: 'r-deep' };
+  if (pts >= 35) return { label: 'RARE', cls: 'r-rare' };
+  return { label: 'COMMON', cls: 'r-common' };
+}
+
+function Timer({ endsAt, totalMs, compact }: { endsAt?: number; totalMs?: number; compact?: boolean }) {
   const [, tick] = useState(0);
-  useEffect(() => { if (!endsAt) return; const t = setInterval(() => tick((n) => n + 1), 150); return () => clearInterval(t); }, [endsAt]);
+  const [initLeft] = useState(() => (endsAt ? Math.max(1000, endsAt - Date.now()) : 5000));
+  useEffect(() => { if (!endsAt) return; const t = setInterval(() => tick((n) => n + 1), 100); return () => clearInterval(t); }, [endsAt]);
   if (!endsAt) return null;
-  const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+  const remMs = Math.max(0, endsAt - Date.now());
+  const left = Math.ceil(remMs / 1000);
+  const span = totalMs ?? initLeft;
+  const frac = Math.min(1, Math.max(0, remMs / Math.max(1000, span)));
+  const r = 38; const circ = 2 * Math.PI * r;
   const urgent = left > 0 && left <= 5;
+  const stroke = left === 0 ? '#E5484D' : urgent ? '#F5B942' : '#3DD68C';
   return (
-    <span className={`gb-timer${left === 0 ? ' zero' : urgent ? ' urgent' : ''}${compact ? ' compact' : ''}`}>
-      {left === 0 ? 'TIME!' : `${left}s`}
-    </span>
+    <div className={`gb-ring${left === 0 ? ' zero' : urgent ? ' urgent' : ''}${compact ? ' compact' : ''}`}>
+      <svg viewBox="0 0 88 88">
+        <circle cx="44" cy="44" r={r} fill="none" stroke="rgba(255,255,255,0.09)" strokeWidth="6" />
+        <circle cx="44" cy="44" r={r} fill="none" stroke={stroke} strokeWidth="6" strokeLinecap="round"
+          strokeDasharray={circ} strokeDashoffset={circ * (1 - frac)} style={{ transition: 'stroke-dashoffset .1s linear, stroke .2s' }} />
+      </svg>
+      <span className="gb-ring-num">{left === 0 ? 'TIME' : left}</span>
+    </div>
   );
 }
 
@@ -333,6 +367,7 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
   const [showHint, setShowHint] = useState(false);
   const [customTopic, setCustomTopic] = useState<string | null>(null);
   const [customItems, setCustomItems] = useState('');
+  const [dragTier, setDragTier] = useState<string | null>(null);
   const x = metaOf(store);
   useEffect(() => { setShowHint(false); setShowRules(false); setCustomTopic(null); setCustomItems(''); }, [x?.g.round]);
   if (!x) return null;
@@ -504,13 +539,19 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
         )}
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {TIERS.map((t, i) => (
-            <div key={t} onClick={() => sel && set({ [`tier.${slug(sel)}`]: t, [`sel.${me}`]: null })}
-              style={{ display: 'flex', alignItems: 'stretch', minHeight: 46, borderRadius: 10, background: 'var(--panel-2)', cursor: sel ? 'pointer' : 'default', outline: sel ? '1px dashed var(--accent)' : '1px solid var(--line)' }}>
-              <span style={{ width: 44, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 16, borderRadius: '9px 0 0 9px', color: '#111', background: TIER_COLORS[i] }}>{t}</span>
+            <div key={t}
+              className={`tier-row${dragTier === t ? ' over' : ''}`}
+              onClick={() => sel && set({ [`tier.${slug(sel)}`]: t, [`sel.${me}`]: null })}
+              onDragOver={(e) => { e.preventDefault(); setDragTier(t); }}
+              onDragLeave={() => setDragTier((d) => (d === t ? null : d))}
+              onDrop={(e) => { e.preventDefault(); const it = e.dataTransfer.getData('text/plain'); setDragTier(null); if (it) set({ [`tier.${slug(it)}`]: t, [`sel.${me}`]: null }); }}
+              style={{ cursor: sel ? 'pointer' : 'default', outline: sel ? '1px dashed var(--accent)' : undefined }}>
+              <span style={{ width: 46, flex: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 16, borderRadius: '10px 0 0 10px', color: '#08090C', background: TIER_COLORS[i] }}>{t}</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '6px 8px', alignItems: 'center', flex: 1, minWidth: 0 }}>
                 {all.filter((it) => pl[slug(it)] === t).map((it) => (
-                  <span key={it} onClick={(e) => { e.stopPropagation(); set({ [`sel.${me}`]: sel === it ? null : it }); }}
-                    style={{ padding: '4px 10px', borderRadius: 8, fontSize: 13, fontWeight: 600, background: sel === it ? 'var(--accent)' : 'var(--panel-3)', color: sel === it ? 'var(--bg)' : 'var(--text)', cursor: 'pointer' }}>
+                  <span key={it} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', it)}
+                    onClick={(e) => { e.stopPropagation(); set({ [`sel.${me}`]: sel === it ? null : it }); }}
+                    style={{ padding: '5px 11px', borderRadius: 8, fontSize: 13, fontWeight: 600, background: sel === it ? '#F4F5F7' : 'var(--panel-3)', color: sel === it ? '#08090C' : 'var(--text)', cursor: 'grab' }}>
                     {it}
                   </span>
                 ))}
@@ -519,7 +560,8 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
         </div>
         <Row>
           {all.filter((it) => !pl[slug(it)]).map((it) => (
-            <button key={it} className="btn" style={{ minHeight: 34, fontSize: 13, background: sel === it ? 'var(--accent)' : undefined, color: sel === it ? 'var(--bg)' : undefined }}
+            <button key={it} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', it)}
+              className="btn" style={{ minHeight: 34, fontSize: 13, cursor: 'grab', background: sel === it ? '#F4F5F7' : undefined, color: sel === it ? '#08090C' : undefined }}
               onClick={() => set({ [`sel.${me}`]: sel === it ? null : it })}>{it}</button>
           ))}
         </Row>
@@ -703,17 +745,16 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       body = (<>
         <Big>{m.prompt}</Big>
         <Row>{(['red', 'green'] as const).map((c) => (
-          <button key={c} className="btn" onClick={() => set({ [`vote.${me}`]: c })}
-            style={{ minWidth: 148, background: c === 'red' ? (mine === c ? '#F43F5E' : 'rgba(244,63,94,.16)') : (mine === c ? '#34D399' : 'rgba(52,211,153,.16)'),
-              color: mine === c ? '#0B0C10' : 'var(--text)', border: `1px solid ${c === 'red' ? 'rgba(244,63,94,.4)' : 'rgba(52,211,153,.4)'}`, fontWeight: 700 }}>
-            {c === 'red' ? '🚩 Red flag' : '🟩 Green flag'}
+          <button key={c} className={`flag-btn ${c}${mine === c ? ' picked' : ''}`} onClick={() => set({ [`vote.${me}`]: c })}>
+            <span style={{ fontSize: 22 }}>{c === 'red' ? '🚩' : '🟩'}</span>
+            <span>{c === 'red' ? 'Red flag' : 'Green flag'}</span>
           </button>))}</Row>
         <ReadyBar people={people} me={me} isReady={(id) => get(`vote.${id}`) !== undefined} />
         {revealed ? (<>
           <Good>{Object.entries(under('vote.')).map(([id, c]) => `${name(id)}: ${c === 'red' ? 'Red' : 'Green'}`).join(', ')}{isSplit ? ' (Split)' : ' (Unanimous)'}</Good>
-          {isSplit && (debateEnds ? <Timer endsAt={debateEnds} compact /> : <button className="btn" onClick={() => set({ debateEnds: Date.now() + 30_000 })}>Start 30s debate clock</button>)}
-        </>) : allVoted ? <button className="btn btn-primary" onClick={reveal}>Reveal votes</button>
-          : amHost && voted('vote') > 0 && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={reveal}>Reveal early ({voted('vote')}/{who.length})</button>}
+          {isSplit && (debateEnds ? <Timer endsAt={debateEnds} totalMs={30_000} compact /> : <button className="btn" onClick={() => set({ debateEnds: Date.now() + 30_000 })}>30s debate</button>)}
+        </>) : allVoted ? <button className="btn btn-primary" onClick={reveal}>Reveal</button>
+          : amHost && voted('vote') > 0 && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={reveal}>Reveal early</button>}
         {Again}
       </>); break;
     }
@@ -748,8 +789,11 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
             <div className="gb-vs-card accent"><span className="muted" style={{ fontSize: 12 }}>HIGHER OR LOWER?</span><strong>{b.name}</strong><span className="gb-vs-val">???</span></div>
           </div>
           {turn === me || people.length === 1
-            ? <Row><button className="btn btn-primary" onClick={() => guess(true)}>▲ Higher</button><button className="btn btn-primary" onClick={() => guess(false)}>▼ Lower</button></Row>
-            : <div className="gb-turn-pill"><span className="host-dot" style={{ background: hostColor(name(turn), turn) }} />{name(turn)}’s turn · streak {streak}</div>}
+            ? <Row>
+                <button className="btn" style={{ minWidth: 130, background: 'rgba(16,185,129,.2)', borderColor: 'rgba(52,211,153,.5)', color: '#A7F3D0', fontWeight: 700 }} onClick={() => guess(true)}>▲ Higher</button>
+                <button className="btn" style={{ minWidth: 130, background: 'rgba(229,72,77,.2)', borderColor: 'rgba(244,63,94,.5)', color: '#FDA4AF', fontWeight: 700 }} onClick={() => guess(false)}>▼ Lower</button>
+              </Row>
+            : <div className="gb-turn-pill"><span className="host-dot" style={{ background: hostColor(name(turn), turn) }} />{name(turn)}’s turn {streak > 0 ? `🔥 ${streak}` : ''}</div>}
         </>) : <Good>Game over</Good>}
         <span className="muted" style={{ fontSize: 13 }}>Best streaks: {people.map((p) => `${you(p.identity)} ${best[p.identity] ?? 0}`).join(' · ')}</span>
         {!b && Again}
@@ -801,6 +845,7 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       const holder = m.holder === me;
       const guessers = people.filter((p) => p.identity !== m.holder);
       const guesses = under('guess.');
+      const myGuess = guesses[me] ? Number(guesses[me]) : null;
       const allIn = guessers.every((p) => guesses[p.identity] !== undefined);
       const closest = () => {
         const g2 = Object.entries(guesses).map(([id, v]) => [id, Math.abs(Number(v) - m.n)] as const).filter(([, d]) => !Number.isNaN(d)).sort((a, b) => a[1] - b[1]);
@@ -809,9 +854,35 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       };
       const w = revealed ? closest() : null; if (w?.length) winners = w;
       body = (<>
-        {holder ? <Secret hideable label="Number">{m.n}</Secret> : <Big>{name(m.holder)}’s number (1 to 10)</Big>}
+        <Big>{holder ? 'Your thermostat' : `${name(m.holder)}’s thermostat`}</Big>
         {g.id === 'thermostat-questions' && <Row>{m.prompts.map((p: string) => <span key={p} className="chip">{p}</span>)}</Row>}
-        {!holder && !revealed && Answer({ k: 'guess', placeholder: '1 to 10', numeric: true })}
+        <div className="thermo-wrap">
+          <div className="thermo-bar">
+            {Array.from({ length: 10 }, (_, idx) => {
+              const num = idx + 1;
+              const isTarget = (holder || revealed) && m.n === num;
+              const isPicked = !holder && myGuess === num;
+              const pinsHere = revealed ? Object.entries(guesses).filter(([, v]) => Number(v) === num).map(([id]) => id) : [];
+              const dimmed = (holder && !revealed && m.n !== num) || (!holder && !revealed && myGuess !== null && myGuess !== num);
+              return (
+                <button key={num} type="button" disabled={holder || revealed || myGuess !== null}
+                  onClick={() => set({ [`guess.${me}`]: String(num) })}
+                  className={`thermo-num${isPicked ? ' selected' : ''}${isTarget ? ' target' : ''}`}
+                  style={{ background: THERMO_COLORS[idx], opacity: dimmed ? 0.28 : 1 }}>
+                  {num}
+                  {pinsHere.length > 0 && (
+                    <span className="thermo-pins">
+                      {pinsHere.map((id) => <span key={id} className="thermo-pin" title={name(id)} style={{ background: hostColor(name(id), id) }} />)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }} className="muted">
+            <span>1 Cold</span><span>10 Max</span>
+          </div>
+        </div>
         {!revealed && guessers.length > 0 && <ReadyBar people={guessers} me={me} isReady={(id) => guesses[id] !== undefined} />}
         {revealed ? (<>
           <Good>{m.n}{w?.length ? ` (${w.map(name).join(' & ')})` : ''}</Good>
@@ -834,7 +905,7 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
         {endsAt ? <Big>{cat}</Big>
           : myTurn ? <Secret label="Hidden">Ready?</Secret>
           : <Big>{cat}</Big>}
-        {endsAt ? <Timer endsAt={endsAt} /> : <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 5000 })}>Go (5s)</button>}
+        {endsAt ? <Timer endsAt={endsAt} totalMs={5000} /> : <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 5000 })}>Go (5s)</button>}
         {canJudge && (
           <Row>
             <button className="btn btn-primary" onClick={() => set({ [`score.${turn}`]: (score[turn] ?? 0) + 1, k: k + 1, endsAt: null })}>Got 3</button>
@@ -882,7 +953,7 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       const allIn = guessers.every((p) => guesses[p.identity] !== undefined);
       body = (<>
         {maker ? <Secret hideable label="Camera hidden">{m.sound}</Secret> : <Big>Listen to {name(m.maker)}</Big>}
-        {endsAt ? <Timer endsAt={endsAt} /> : maker && <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 3000 })}>Go (3s)</button>}
+        {endsAt ? <Timer endsAt={endsAt} totalMs={3000} /> : maker && <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 3000 })}>Go (3s)</button>}
         {!maker && !revealed && Answer({ k: 'guess', placeholder: 'What was it?' })}
         {!revealed && guessers.length > 0 && <ReadyBar people={guessers} me={me} isReady={(id) => guesses[id] !== undefined} />}
         {revealed ? <><Good>{m.sound}</Good>{Answers({ k: 'guess' })}</>
@@ -896,7 +967,7 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       body = (<>
         <div className="gb-turn-pill">{m.twist}</div>
         {d ? <Secret hideable label="Describe">{m.word}</Secret> : <Big>{name(m.describer)} is describing</Big>}
-        {endsAt ? <Timer endsAt={endsAt} /> : (d || amHost) && <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 60000 })}>Start 60s</button>}
+        {endsAt ? <Timer endsAt={endsAt} totalMs={60000} /> : (d || amHost) && <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 60000 })}>Start 60s</button>}
         {revealed ? <Good>{m.word}</Good>
           : (d || !who.includes(m.describer)) && <button className="btn btn-primary" onClick={reveal}>Reveal</button>}
         {Again}
@@ -928,7 +999,7 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
   }
 
   return (
-    <div className="gb-wrap">
+    <div className="gb-wrap" data-theme={GAME_THEME[g.id]}>
       <div className="gb-header">
         <span className="gb-title">{game.name}</span>
         <button type="button" className="gb-icon-mini" aria-pressed={showRules} title="Show rules" onClick={() => setShowRules((v) => !v)}>
@@ -1012,16 +1083,15 @@ function FamilyFeud({ store, P, m, me, people, name, setM }: {
   return (<>
     <Big>{sv.q}</Big>
     {who.length >= 2 && untouched && <ModPicker people={people} modId={f.host} me={me} allowNone onPick={(id) => setM({ mod: id })} />}
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, width: '100%', maxWidth: 580, padding: 12, borderRadius: 16, background: 'linear-gradient(180deg, #0D327E, #081E52)', border: '2px solid #F2C14E', boxShadow: '0 12px 32px rgba(8,30,82,.5)' }}>
+    <div className="feud-board">
       {sv.answers.map((x, i) => { const by = f.rev[String(i)]; const shown = !!by || f.over; const canFlip = amHost && !by && !f.over;
         return (
           <button key={i} disabled={!canFlip} onClick={() => f.turn && hit(i, f.turn, x.a)} title={canFlip ? `Flip for ${f.turn ? name(f.turn) : ''}` : undefined}
-            className="btn-wrap"
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 46, padding: '6px 12px', borderRadius: 9, border: '1px solid rgba(120,170,255,.45)', cursor: canFlip ? 'pointer' : 'default',
-              background: shown ? 'linear-gradient(180deg, #2563EB, #1D4ED8)' : 'rgba(18,60,148,.65)', color: '#fff', fontWeight: 700, fontSize: 15, textAlign: 'left', opacity: f.over && !by ? 0.65 : 1 }}>
-            {shown ? <><span>{x.a}{by && by !== 'host' && <span style={{ fontWeight: 400, fontSize: 12, opacity: 0.85 }}> · {name(by)}</span>}</span><span style={{ flex: 'none' }}>{x.n}</span></>
+            className={`btn-wrap feud-tile${shown ? ' flipped' : ''}`}
+            style={{ cursor: canFlip ? 'pointer' : 'default', opacity: f.over && !by ? 0.6 : 1 }}>
+            {shown ? <><span>{x.a}{by && by !== 'host' && <span style={{ fontWeight: 500, fontSize: 11, opacity: 0.8 }}> ({name(by)})</span>}</span><span className="feud-pts">{x.n}</span></>
               : amHost ? <><span style={{ opacity: 0.55, fontWeight: 500 }}>{i + 1}. {x.a}</span><span style={{ opacity: 0.55, flex: 'none' }}>{x.n}</span></>
-              : <span style={{ margin: '0 auto', fontSize: 18, opacity: 0.85 }}>{i + 1}</span>}
+              : <span className="feud-oval">{i + 1}</span>}
           </button>); })}
     </div>
     {f.last && <span className="chip" style={{ color: f.last.hit >= 0 ? 'var(--good)' : 'var(--rec)' }}>{name(f.last.by)}: “{f.last.guess}” {f.last.hit >= 0 ? `(#${f.last.hit + 1})` : '(Strike)'}</span>}
@@ -1046,14 +1116,14 @@ function FamilyFeud({ store, P, m, me, people, name, setM }: {
       </Row>
     ))}
     <div className="gb-ready">
-      {f.players.map((id) => (
-        <span key={id} className="gb-ready-chip">
+      {f.players.map((id) => { const xCount = f.strikes(id); return (
+        <span key={id} className="gb-ready-chip" style={{ color: 'var(--text)' }}>
           <span className="host-dot" style={{ background: hostColor(name(id), id) }} />
           <strong>{id === me ? 'You' : name(id)}</strong>
-          <span>{f.score(id)} pts</span>
-          {f.strikes(id) > 0 && <span style={{ color: 'var(--rec)' }}>{'✗'.repeat(f.strikes(id))}</span>}
+          <span>{f.score(id)}</span>
+          <span className="feud-strikes">{[0, 1, 2].map((k) => <span key={k} className={`feud-x${k < xCount ? ' lit' : ''}`}>✗</span>)}</span>
         </span>
-      ))}
+      ); })}
     </div>
     {f.over && <Good>{winners?.length ? `${winners.map(name).join(' & ')} win${winners.length > 1 ? '' : 's'} with ${top}` : 'Nobody scored'}</Good>}
   </>);
@@ -1120,8 +1190,9 @@ function FifthGrader({ store, P, m, me, people, name, amHost }: { store: SharedS
         {f.board.map((b, i) => { const used = f.revealed(i); const canPick = !used && (f.picker === me || people.length === 1);
           return (
             <button key={i} className="btn btn-wrap" disabled={!canPick} onClick={() => { set({ cur: i, n: f.n + 1 }); setDraft(''); }}
-              style={{ minHeight: 50, justifyContent: 'space-between', display: 'flex', opacity: used ? 0.35 : 1, textDecoration: used ? 'line-through' : 'none', padding: '8px 14px' }}>
-              <span><strong>{GRADE[b.grade]} Grade</strong> · {b.subject}</span><span className="pill">{b.grade} pt{b.grade > 1 ? 's' : ''}</span>
+              style={{ minHeight: 52, justifyContent: 'space-between', display: 'flex', opacity: used ? 0.3 : 1, textDecoration: used ? 'line-through' : 'none', padding: '8px 14px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><span className="grade-badge" style={{ background: GRADE_COLORS[b.grade] }}>{GRADE[b.grade]}</span><strong>{b.subject}</strong></span>
+              <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>{b.grade} pt{b.grade > 1 ? 's' : ''}</span>
             </button>); })}
       </div>
       {scores}
@@ -1293,7 +1364,7 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
         {err && cur == null && <span style={{ color: 'var(--rec)', fontSize: 13 }}>{err}</span>}
       </div>)}
 
-    {a.last && cur == null && <Good>{name(a.last.by)}: {a.last.item} (${a.last.price})</Good>}
+    {a.last && cur == null && <div className="gb-stamp">🔨 SOLD: {name(a.last.by)}, {a.last.item} (${a.last.price})</div>}
 
     {/* Moderator picks from pool; All-play draws randomly so neither peeks */}
     {!a.done && cur == null && (mod
@@ -1341,7 +1412,10 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
               <span className="host-dot" style={{ background: hostColor(p.name, p.identity) }} />
               <strong>{p.identity === me ? 'You' : p.name}</strong>
             </span>
-            <span className="muted" style={{ fontSize: 12 }}>${a.left(p.identity)} left · {mine.length}/{SLOTS}</span>
+            <span className="muted" style={{ fontSize: 12 }}>${a.left(p.identity)} left</span>
+          </div>
+          <div className="budget-track" style={{ height: 4, marginBottom: 4 }}>
+            <div className="budget-fill" style={{ width: `${Math.max(0, (a.left(p.identity) / BUDGET) * 100)}%`, background: hostColor(p.name, p.identity) }} />
           </div>
           {Array.from({ length: SLOTS }, (_, k) => { const w = mine[k]; return (
             <div key={k} style={{ fontSize: 13, display: 'flex', justifyContent: 'space-between', gap: 6, opacity: w ? 1 : 0.35 }}>
@@ -1450,9 +1524,13 @@ function Fifteen({ store, P, m, me, people, name, setM, again, nextHost }: {
       </div>)}
 
     {!f.done && f.players.includes(me) && (
-      <span className="muted" style={{ fontSize: 13 }}>
-        {f.g.cats[f.cat].name} ({f.cat + 1}/{f.g.cats.length}) · <strong style={{ color: BUDGET15 - f.spent(me) < 0 ? 'var(--rec)' : 'var(--good)' }}>${BUDGET15 - f.spent(me)} left</strong>
-      </span>
+      <div className="budget-meter">
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+          <span className="muted">{f.g.cats[f.cat].name} ({f.cat + 1}/{f.g.cats.length})</span>
+          <strong style={{ color: BUDGET15 - f.spent(me) < 0 ? 'var(--rec)' : 'var(--good)' }}>${BUDGET15 - f.spent(me)} left</strong>
+        </div>
+        <div className="budget-track"><div className="budget-fill" style={{ width: `${Math.max(0, Math.min(100, ((BUDGET15 - f.spent(me)) / BUDGET15) * 100))}%` }} /></div>
+      </div>
     )}
     {!f.done && f.turn && (
       <div className="gb-turn-pill">
@@ -1482,7 +1560,7 @@ function Fifteen({ store, P, m, me, people, name, setM, again, nextHost }: {
                   {it}
                   {by && <span style={{ display: 'block', fontSize: 11, color: hostColor(name(by), by), textDecoration: 'none', fontWeight: 600 }}>{you(by)}</span>}
                 </span>
-                <strong className="f15-price">${ii + 1}</strong>
+                <strong className="f15-price" style={{ background: PRICE_BG[ii] ?? PRICE_BG[0], color: PRICE_FG[ii] ?? PRICE_FG[0] }}>${ii + 1}</strong>
               </button>); })}
         </div>))}
     </div>
@@ -1638,7 +1716,7 @@ function ModFastMoney({ store, P, m, me, people, name, setM, again, nextHost }: 
       {untouched && <ModPicker people={people} modId={m.host} me={me} onPick={(id) => id && setM({ host: id })} />}
       {waitingPlayers.length > 0 && <span className="muted" style={{ fontSize: 12 }}>🔇 {waitingPlayers.map(name).join(', ')} soundproofed</span>}
       <Big>{mine ? 'Your turn' : `${name(cur)} is answering`}</Big>
-      {endsAt && !done ? <Timer endsAt={endsAt} /> : !done && <span className="muted" style={{ fontSize: 13 }}>{secs} seconds</span>}
+      {endsAt && !done ? <Timer endsAt={endsAt} totalMs={secs * 1000} /> : !done && <span className="muted" style={{ fontSize: 13 }}>{secs} seconds</span>}
       {!done && <Secret label={`Question ${qi + 1} of ${qs.length}`}>{sv.q}</Secret>}
       {dots}
     </>);
@@ -1653,7 +1731,7 @@ function ModFastMoney({ store, P, m, me, people, name, setM, again, nextHost }: 
       {waitingPlayers.length > 0 && <span>🔇 {waitingPlayers.map(name).join(', ')} muted</span>}
     </div>
     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-      {endsAt ? <Timer endsAt={endsAt} /> : <button className="btn btn-primary" onClick={() => set({ [`end.${cur}`]: Date.now() + secs * 1000 })}>Start {secs}s</button>}
+      {endsAt ? <Timer endsAt={endsAt} totalMs={secs * 1000} /> : <button className="btn btn-primary" onClick={() => set({ [`end.${cur}`]: Date.now() + secs * 1000 })}>Start {secs}s</button>}
       {endsAt && <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ [`end.${cur}`]: Date.now() + 10000 })}>+10s</button>}
     </div>
     {!done ? (<>
@@ -1716,43 +1794,62 @@ export function fmWinners(t: FmTable, guessers: string[]): string[] | null {
 
 function FmBoardView({ t, canEdit, onEdit, rare }: { t: FmTable; canEdit: boolean; onEdit: (row: number, col: number, v: number) => void; rare?: boolean }) {
   const [editing, setEditing] = useState<string | null>(null);
-  const cell: React.CSSProperties = { background: '#090B10', color: '#fff', fontWeight: 800, minHeight: 44, display: 'flex', alignItems: 'center', padding: '4px 12px', fontSize: 18, lineHeight: 1.15, textAlign: 'left', borderRadius: 4 };
-  const cols = t.cols.map(() => 'minmax(0,1fr) 62px').join(' ');
+  const cell: React.CSSProperties = { background: 'rgba(8, 10, 16, 0.85)', color: '#fff', fontWeight: 800, minHeight: 46, display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px', fontSize: 17, lineHeight: 1.15, textAlign: 'left', borderRadius: 6 };
+  const cols = t.cols.map(() => 'minmax(0,1fr) 64px').join(' ');
   const isRare = rare || t.rare;
+  const maxTot = Math.max(0, ...t.totals);
+  const goal = isRare ? RARE_TARGET : t.cols.length > 1 ? 200 : SOLO_TARGET;
+  const sumTot = t.totals.reduce((a, b) => a + b, 0);
+  const barVal = isRare ? maxTot : t.cols.length > 1 ? sumTot : maxTot;
   return (
-    <div style={{ width: '100%', maxWidth: 820, padding: 14, borderRadius: 12, border: `2px solid ${isRare ? '#2DD4BF' : '#60A5FA'}`, background: isRare ? 'radial-gradient(ellipse at center, #134E4A 0%, #115E59 50%, #1E1B4B 100%)' : 'radial-gradient(ellipse at center, #2563EB 0%, #1D4ED8 55%, #1E3A8A 100%)', display: 'flex', flexDirection: 'column', gap: 8, boxShadow: '0 14px 40px rgba(0,0,0,.45)' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: cols, columnGap: 8 }}>
-        {t.cols.map((c, j) => <span key={j} style={{ gridColumn: 'span 2', color: '#fff', fontWeight: 800, fontSize: 14, textAlign: 'left', letterSpacing: 0.6 }}>{c.toUpperCase()}</span>)}
-      </div>
-      {t.rows.map((r, i) => (
-        <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <span style={{ color: '#DBEAFE', fontSize: 13, minHeight: 16, textAlign: 'left' }}>{r.q ? `${i + 1}. ${r.q}` : ''}</span>
-          <div style={{ display: 'grid', gridTemplateColumns: cols, columnGap: 8 }}>
-            {r.cells.map((c, j) => {
-              const key = `${i}.${j}`;
-              return [
-                <div key={key + 'a'} style={{ ...cell, fontSize: (c.a?.length ?? 0) > 16 ? 14 : 18 }}>{c.a ?? ''}</div>,
-                <div key={key + 'p'} style={{ ...cell, justifyContent: 'center', padding: 0, cursor: canEdit && c.p !== null ? 'pointer' : 'default' }}
-                  title={canEdit && c.p !== null ? 'Click to edit points' : undefined}
-                  onClick={() => canEdit && c.p !== null && setEditing(key)}>
-                  {editing === key
-                    ? <input autoFocus type="number" min={0} max={200} defaultValue={c.p ?? 0} style={{ width: 54, background: '#000', color: '#fff', border: '1px solid var(--accent)', fontWeight: 800, fontSize: 16, textAlign: 'center' }}
-                        onBlur={(e) => { onEdit(i, j, Math.max(0, Math.min(200, Math.round(Number(e.target.value) || 0)))); setEditing(null); }}
-                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(null); }} />
-                    : c.p ?? ''}
-                </div>,
-              ];
-            })}
-          </div>
+    <>
+      <div style={{ width: '100%', maxWidth: 820, padding: 16, borderRadius: 16, border: `2px solid ${isRare ? 'rgba(45,212,191,.55)' : 'rgba(96,165,250,.5)'}`, background: isRare ? 'radial-gradient(ellipse at top, #115E59 0%, #0F2942 55%, #0B1120 100%)' : 'radial-gradient(ellipse at top, #1D4ED8 0%, #152D70 55%, #0B1638 100%)', display: 'flex', flexDirection: 'column', gap: 9, boxShadow: '0 20px 50px -16px rgba(0,0,0,.7)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: cols, columnGap: 8 }}>
+          {t.cols.map((c, j) => <span key={j} style={{ gridColumn: 'span 2', color: '#fff', fontWeight: 800, fontSize: 13, textAlign: 'left', letterSpacing: 0.8 }}>{c.toUpperCase()}</span>)}
         </div>
-      ))}
-      <div style={{ display: 'grid', gridTemplateColumns: cols, columnGap: 8, marginTop: 4 }}>
-        {t.totals.map((n, j) => [
-          <span key={j + 'l'} style={{ color: '#fff', fontWeight: 800, textAlign: 'right', alignSelf: 'center', paddingRight: 6 }}>TOTAL</span>,
-          <div key={j + 'n'} style={{ ...cell, justifyContent: 'center', padding: 0, background: '#0B1D4D', border: '2px solid #fff' }}>{n}</div>,
-        ])}
+        {t.rows.map((r, i) => (
+          <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span style={{ color: isRare ? '#99F6E4' : '#BFDBFE', fontSize: 12, minHeight: 15, textAlign: 'left', fontWeight: 500 }}>{r.q ? `${i + 1}. ${r.q}` : ''}</span>
+            <div style={{ display: 'grid', gridTemplateColumns: cols, columnGap: 8 }}>
+              {r.cells.map((c, j) => {
+                const key = `${i}.${j}`;
+                const badge = isRare ? rarityBadge(c.p) : null;
+                return [
+                  <div key={key + 'a'} style={{ ...cell, fontSize: (c.a?.length ?? 0) > 16 ? 14 : 17, animation: c.a ? 'gbFlip .28s ease-out' : undefined }}>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.a ?? ''}</span>
+                    {badge && <span className={`rarity-tag ${badge.cls}`}>{badge.label}</span>}
+                  </div>,
+                  <div key={key + 'p'} style={{ ...cell, justifyContent: 'center', padding: 0, cursor: canEdit && c.p !== null ? 'pointer' : 'default', color: isRare && (c.p ?? 0) >= 85 ? '#5EEAD4' : '#fff', animation: c.p !== null ? 'gbPop .22s ease-out' : undefined }}
+                    title={canEdit && c.p !== null ? 'Edit points' : undefined}
+                    onClick={() => canEdit && c.p !== null && setEditing(key)}>
+                    {editing === key
+                      ? <input autoFocus type="number" min={0} max={200} defaultValue={c.p ?? 0} style={{ width: 54, background: '#000', color: '#fff', border: '1px solid var(--accent)', fontWeight: 800, fontSize: 16, textAlign: 'center' }}
+                          onBlur={(e) => { onEdit(i, j, Math.max(0, Math.min(200, Math.round(Number(e.target.value) || 0)))); setEditing(null); }}
+                          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(null); }} />
+                      : c.p ?? ''}
+                  </div>,
+                ];
+              })}
+            </div>
+          </div>
+        ))}
+        <div style={{ display: 'grid', gridTemplateColumns: cols, columnGap: 8, marginTop: 4 }}>
+          {t.totals.map((n, j) => [
+            <span key={j + 'l'} style={{ color: '#fff', fontWeight: 800, fontSize: 13, textAlign: 'right', alignSelf: 'center', paddingRight: 6, letterSpacing: 0.8 }}>TOTAL</span>,
+            <div key={j + 'n'} style={{ ...cell, justifyContent: 'center', padding: 0, background: isRare ? '#134E4A' : '#0B1D4D', border: '2px solid rgba(255,255,255,.8)' }}>{n}</div>,
+          ])}
+        </div>
       </div>
-    </div>
+      <div className="fm-goal-bar">
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }} className="muted">
+          <span>{isRare ? 'Peak score' : t.cols.length > 1 ? 'Combined' : 'Goal'}</span>
+          <strong style={{ color: barVal >= goal ? 'var(--good)' : 'var(--text)' }}>{barVal} / {goal}</strong>
+        </div>
+        <div className="fm-goal-track">
+          <div className="fm-goal-fill" style={{ width: `${Math.min(100, (barVal / goal) * 100)}%`, background: isRare ? 'linear-gradient(90deg, #14B8A6, #5EEAD4)' : 'linear-gradient(90deg, #3B82F6, #F5C451)' }} />
+        </div>
+      </div>
+    </>
   );
 }
 
