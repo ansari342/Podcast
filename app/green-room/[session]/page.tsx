@@ -24,7 +24,7 @@ export default function GreenRoom({ params }: { params: Promise<{ session: strin
   const failed = checks.filter((c) => !c.ok);
 
   return (
-    <>
+    <div className="app-shell">
       <header className="topnav"><div className="brand"><span className="brand-mark">3</span>Studio Three</div></header>
       <main style={{ maxWidth: 1120, margin: '0 auto', padding: '32px 24px', display: 'flex', flexWrap: 'wrap', gap: 40 }}>
         <div style={{ flex: '1 1 100%' }}><CompanionEntry room={session} /></div>
@@ -72,6 +72,6 @@ export default function GreenRoom({ params }: { params: Promise<{ session: strin
           <Link className="btn btn-primary" style={{ minHeight: 52, pointerEvents: !hasName && !name.trim() ? 'none' : undefined, opacity: !hasName && !name.trim() ? 0.5 : 1 }} href={`/studio/${session}`} onClick={() => { if (name.trim()) localStorage.setItem('st3-name', name.trim()); }}>Enter studio</Link>
         </aside>
       </main>
-    </>
+    </div>
   );
 }

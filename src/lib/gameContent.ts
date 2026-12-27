@@ -158,13 +158,40 @@ export const FLAGS: string[] = [
   'They keep their phone on loud', 'They do their taxes on January 1st', 'They don’t drink water, only soda', 'They narrate their gym sets',
 ];
 
-/** Higher or Lower: approximate height in meters (tip or roof as commonly quoted). */
+/** Higher or Lower packs: multiple categories so one game doesn't exhaust the entire dataset. */
+export type HigherLowerPack = { name: string; unit: string; prefix?: string; items: { name: string; value: number }[] };
+
 export const HEIGHTS: { name: string; value: number }[] = [
   { name: 'Burj Khalifa', value: 828 }, { name: 'Tokyo Skytree', value: 634 }, { name: 'Shanghai Tower', value: 632 }, { name: 'CN Tower', value: 553 },
   { name: 'One World Trade Center', value: 541 }, { name: 'Taipei 101', value: 508 }, { name: 'Petronas Towers', value: 452 }, { name: 'Empire State Building (tip)', value: 443 },
   { name: 'Willis Tower', value: 442 }, { name: 'Eiffel Tower', value: 330 }, { name: 'Golden Gate Bridge tower', value: 227 }, { name: 'Gateway Arch', value: 192 },
   { name: 'Space Needle', value: 184 }, { name: 'Washington Monument', value: 169 }, { name: 'Great Pyramid of Giza (today)', value: 139 }, { name: 'Big Ben (Elizabeth Tower)', value: 96 },
   { name: 'Statue of Liberty (with pedestal)', value: 93 }, { name: 'Sydney Opera House', value: 65 }, { name: 'Leaning Tower of Pisa', value: 56 }, { name: 'Christ the Redeemer', value: 30 },
+];
+
+export const HIGHER_LOWER_PACKS: HigherLowerPack[] = [
+  { name: 'Tallest Landmarks', unit: 'm', items: HEIGHTS },
+  { name: 'Country Populations', unit: 'M', items: [
+    { name: 'India', value: 1440 }, { name: 'China', value: 1410 }, { name: 'United States', value: 340 }, { name: 'Indonesia', value: 280 },
+    { name: 'Pakistan', value: 245 }, { name: 'Nigeria', value: 228 }, { name: 'Brazil', value: 217 }, { name: 'Bangladesh', value: 174 },
+    { name: 'Russia', value: 144 }, { name: 'Mexico', value: 129 }, { name: 'Japan', value: 123 }, { name: 'Egypt', value: 114 },
+    { name: 'Turkey', value: 86 }, { name: 'Germany', value: 84 }, { name: 'United Kingdom', value: 68 }, { name: 'France', value: 68 },
+    { name: 'South Korea', value: 52 }, { name: 'Canada', value: 41 }, { name: 'Saudi Arabia', value: 37 }, { name: 'Australia', value: 27 },
+  ] },
+  { name: 'Movie Box Office (Worldwide)', unit: 'M', prefix: '$', items: [
+    { name: 'Avatar', value: 2923 }, { name: 'Avengers: Endgame', value: 2799 }, { name: 'Titanic', value: 2264 }, { name: 'Star Wars: The Force Awakens', value: 2071 },
+    { name: 'Spider-Man: No Way Home', value: 1921 }, { name: 'Inside Out 2', value: 1698 }, { name: 'Jurassic World', value: 1671 }, { name: 'The Lion King (2019)', value: 1656 },
+    { name: 'Top Gun: Maverick', value: 1495 }, { name: 'Barbie', value: 1445 }, { name: 'Super Mario Bros. Movie', value: 1362 }, { name: 'Black Panther', value: 1349 },
+    { name: 'Frozen', value: 1285 }, { name: 'The Dark Knight', value: 1006 }, { name: 'Oppenheimer', value: 976 }, { name: 'Finding Nemo', value: 941 },
+    { name: 'Inception', value: 839 }, { name: 'Interstellar', value: 731 }, { name: 'Shrek', value: 492 }, { name: 'The Godfather', value: 250 },
+  ] },
+  { name: 'Release & Founding Years', unit: '', items: [
+    { name: 'Nintendo founded', value: 1889 }, { name: 'Coca-Cola invented', value: 1886 }, { name: 'First McDonald’s', value: 1940 }, { name: 'Lego brick patented', value: 1958 },
+    { name: 'First Moon landing', value: 1969 }, { name: 'Apple founded', value: 1976 }, { name: 'Pac-Man released', value: 1980 }, { name: 'World Wide Web invented', value: 1989 },
+    { name: 'PlayStation 1 released', value: 1994 }, { name: 'Amazon founded', value: 1994 }, { name: 'Netflix founded', value: 1997 }, { name: 'Google founded', value: 1998 },
+    { name: 'Wikipedia launched', value: 2001 }, { name: 'YouTube launched', value: 2005 }, { name: 'First iPhone', value: 2007 }, { name: 'Minecraft first release', value: 2009 },
+    { name: 'Instagram launched', value: 2010 }, { name: 'TikTok (Douyin) launched', value: 2016 }, { name: 'ChatGPT launched', value: 2022 },
+  ] },
 ];
 
 export const TRIVIA: { q: string; a: string; n?: number }[] = [

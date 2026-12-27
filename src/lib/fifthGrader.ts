@@ -88,7 +88,9 @@ export function newBoard(rand = Math.random): Q5[] {
 /** Loose check: right if the guess has every word of the answer (any order, e.g. “gas, solid, liquid”) or of an
  *  alternative, or is one letter off a longer single-word answer (“Missisippi”). */
 export function isRight(guess: string | undefined | null, q: Q5): boolean {
-  const g = norm(String(guess ?? '')); if (!g) return false;
+  const raw = String(guess ?? '').trim(); if (!raw) return false;
+  if ([q.a, ...(q.alt ?? [])].some((x) => x.trim().toLowerCase() === raw.toLowerCase())) return true;
+  const g = norm(raw); if (!g) return false;
   const gt = g.split(' ');
   const opts = [q.a, ...(q.alt ?? [])].map((x) => norm(x)).filter(Boolean);
   return opts.some((o) => {
