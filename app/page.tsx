@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { TopNav } from '@/components/TopNav';
 import { CompanionEntry } from '@/components/CompanionEntry';
 
-/** Home (brief: Screens → 1. Home). Host names the episode and opens the studio. */
+/** Home: minimal, calm studio launcher. */
 export default function Home() {
   const router = useRouter();
   const [title, setTitle] = useState('');
@@ -16,25 +16,19 @@ export default function Home() {
   return (
     <div className="app-shell">
       <TopNav current="record" />
-      <main style={{ maxWidth: 620, margin: '0 auto', padding: '64px 24px', display: 'flex', flexDirection: 'column', gap: 24 }}>
+      <main style={{ maxWidth: 460, margin: '0 auto', padding: '112px 24px', display: 'flex', flexDirection: 'column', gap: 24 }}>
         <CompanionEntry />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span className="section-title" style={{ color: 'var(--accent-text)' }}>Podcast Studio</span>
-          <h1 style={{ fontSize: 40, lineHeight: 1.1 }}>Start a new episode</h1>
-          <p className="muted" style={{ margin: 0, fontSize: 15 }}>Record 3-person video & audio, run party games, and drop live sound effects.</p>
-        </div>
-
-        <div className="panel" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <label className="field">Episode title
-            <input className="input" autoFocus placeholder="e.g. Episode 5 — Fast Money & Blind Ranking" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && open()} />
+        <h1 style={{ fontSize: 34, fontWeight: 600 }}>New episode</h1>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <label className="field">
+            <span className="sr-only">Episode title</span>
+            <input className="input" autoFocus placeholder="Episode title" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && open()} style={{ minHeight: 48 }} />
           </label>
-          <button className="btn btn-primary" style={{ minHeight: 50, fontSize: 16 }} onClick={() => open()}>Open the studio</button>
+          <button className="btn btn-primary" style={{ minHeight: 48, fontSize: 15 }} onClick={() => open()}>Open studio</button>
         </div>
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span className="muted" style={{ fontSize: 13 }}>Want to test games solo?</span>
-          <button className="btn" style={{ minHeight: 36, fontSize: 13 }} onClick={() => open('test')}>3-Player test room</button>
-          <button className="btn" style={{ minHeight: 36, fontSize: 13 }} onClick={() => open('test 2')}>2-Player test room</button>
+        <div style={{ display: 'flex', gap: 16, fontSize: 13, color: 'var(--muted)' }}>
+          <button className="btn-ghost" style={{ border: 0, padding: 0, cursor: 'pointer', fontSize: 13 }} onClick={() => open('test')}>Test 3 players</button>
+          <button className="btn-ghost" style={{ border: 0, padding: 0, cursor: 'pointer', fontSize: 13 }} onClick={() => open('test 2')}>Test 2 players</button>
         </div>
       </main>
     </div>

@@ -1,7 +1,6 @@
 /**
- * Are You Smarter Than a 5th Grader? (G26) question bank. Each question is at a US grade level (1–5) in a subject;
- * a board is 10 questions, two per grade, and a correct answer earns as many points as its grade.
- * `alt` lists other answers that count as right (checked loosely; anyone can flip a mark after the reveal).
+ * Are You Smarter Than a 5th Grader? (G26)
+ * Real 1st–5th grade curriculum questions that actually trip up adults on camera.
  */
 import { norm } from './fastMoney';
 
@@ -10,71 +9,69 @@ export type Q5 = { grade: 1 | 2 | 3 | 4 | 5; subject: string; q: string; a: stri
 const Q = (grade: Q5['grade'], subject: string, q: string, a: string, alt?: string[]): Q5 => ({ grade, subject, q, a, alt });
 
 export const FIFTH_GRADE: Q5[] = [
-  // 1st grade
-  Q(1, 'Math', 'How many sides does a hexagon have?', '6', ['six']),
-  Q(1, 'Math', 'What is 9 + 8?', '17', ['seventeen']),
-  Q(1, 'Math', 'How many minutes are in an hour?', '60', ['sixty']),
-  Q(1, 'Science', 'What do caterpillars turn into?', 'Butterflies (or moths)', ['butterfly', 'butterflies', 'moth', 'moths']),
-  Q(1, 'Science', 'What is the closest star to Earth?', 'The Sun', ['sun']),
-  Q(1, 'Spelling', 'Spell the plural of “mouse.”', 'M-I-C-E', ['mice']),
-  Q(1, 'Animals', 'What is a baby kangaroo called?', 'A joey', ['joey']),
-  Q(1, 'Animals', 'How many legs does a spider have?', '8', ['eight']),
-  Q(1, 'Social Studies', 'What are the colors of the US flag?', 'Red, white and blue', ['red white blue', 'red white and blue', 'red blue white']),
-  Q(1, 'Calendar', 'Which month has the fewest days?', 'February', ['feb']),
-  Q(1, 'Grammar', 'What is the opposite of “ancient”?', 'Modern (or new)', ['modern', 'new', 'young']),
+  // 1st grade (surprisingly tricky basics)
+  Q(1, 'Animals', 'What is a baby goat called?', 'A kid', ['kid']),
+  Q(1, 'Animals', 'What is a baby swan called?', 'A cygnet', ['cygnet']),
+  Q(1, 'Science', 'What do you call an animal that eats both plants and meat?', 'An omnivore', ['omnivore']),
+  Q(1, 'Grammar', 'How many syllables are in the word “hippopotamus”?', '5', ['five']),
+  Q(1, 'Math', 'How many edges does a cube have?', '12', ['twelve']),
+  Q(1, 'Calendar', 'How many months in a year have exactly 30 days?', '4', ['four']),
+  Q(1, 'Science', 'How many legs does a lobster have?', '10', ['ten']),
+  Q(1, 'Geography', 'Which direction does the Sun rise from?', 'East', ['east']),
+  Q(1, 'Spelling', 'Spell the plural of “cactus” (either accepted form).', 'Cacti (or cactuses)', ['cacti', 'cactuses']),
+  Q(1, 'Math', 'What is the only even prime number?', '2', ['two']),
+
   // 2nd grade
-  Q(2, 'Math', 'What is 7 × 8?', '56', ['fifty six', 'fifty-six']),
-  Q(2, 'Math', 'How many quarters make $3?', '12', ['twelve']),
-  Q(2, 'Math', 'How many sides does an octagon have?', '8', ['eight']),
-  Q(2, 'Science', 'What gas do plants take in from the air?', 'Carbon dioxide', ['co2', 'carbon dioxide']),
-  Q(2, 'Science', 'What is frozen water called?', 'Ice', ['ice']),
-  Q(2, 'Grammar', 'What part of speech is the word “quickly”?', 'Adverb', ['adverb']),
-  Q(2, 'Grammar', 'What is the past tense of “swim”?', 'Swam', ['swam']),
-  Q(2, 'Geography', 'What is the largest ocean on Earth?', 'The Pacific', ['pacific', 'pacific ocean']),
-  Q(2, 'Animals', 'What is a group of wolves called?', 'A pack', ['pack']),
-  Q(2, 'Social Studies', 'Who was the first President of the United States?', 'George Washington', ['washington', 'george washington']),
-  Q(2, 'Music', 'How many lines are on a musical staff?', '5', ['five']),
+  Q(2, 'Animals', 'What is a group of crows called?', 'A murder', ['murder']),
+  Q(2, 'Science', 'What is the only mammal capable of true sustained flight?', 'A bat', ['bat', 'bats']),
+  Q(2, 'Math', 'How many pints are in a US gallon?', '8', ['eight']),
+  Q(2, 'Geography', 'Which continent has the most countries?', 'Africa', ['africa']),
+  Q(2, 'Grammar', 'What is the past participle of “drink” (I have ___)?', 'Drunk', ['drunk']),
+  Q(2, 'Science', 'What part of a plant absorbs water from the soil?', 'The roots', ['root', 'roots']),
+  Q(2, 'Music', 'How many black keys are on a standard 88-key piano?', '36', ['thirty six', 'thirty-six']),
+  Q(2, 'Math', 'How many degrees are in the interior angles of a triangle?', '180', ['180 degrees']),
+  Q(2, 'Social Studies', 'Who was the second President of the United States?', 'John Adams', ['adams', 'john adams']),
+  Q(2, 'Animals', 'How many hearts does an earthworm have (pairs or total)?', '5 (five aortic arches)', ['5', 'five', '10']),
+
   // 3rd grade
-  Q(3, 'Math', 'What is 144 ÷ 12?', '12', ['twelve']),
-  Q(3, 'Math', 'What is the perimeter of a square with 7-inch sides?', '28 inches', ['28', 'twenty eight', 'twenty-eight']),
-  Q(3, 'Math', 'How many inches are in a yard?', '36', ['thirty six', 'thirty-six']),
-  Q(3, 'Science', 'What planet is known as the Red Planet?', 'Mars', ['mars']),
-  Q(3, 'Science', 'What force pulls objects toward Earth?', 'Gravity', ['gravity']),
-  Q(3, 'Science', 'What are the three states of matter?', 'Solid, liquid, gas', ['solid liquid gas', 'solid liquid and gas', 'solid gas liquid', 'liquid solid gas']),
-  Q(3, 'Geography', 'What is the capital of Canada?', 'Ottawa', ['ottawa']),
-  Q(3, 'Geography', 'On which continent is Egypt?', 'Africa', ['africa']),
-  Q(3, 'Grammar', 'What punctuation mark ends a question?', 'A question mark', ['question mark', '?']),
-  Q(3, 'Spelling', 'Spell “necessary.”', 'N-E-C-E-S-S-A-R-Y', ['necessary']),
-  Q(3, 'Animals', 'Is a whale a fish or a mammal?', 'A mammal', ['mammal']),
+  Q(3, 'Geography', 'What is the largest desert on Earth?', 'Antarctica', ['antarctica', 'antarctic']),
+  Q(3, 'Science', 'Which blood type is known as the universal red-cell donor?', 'O negative', ['o negative', 'o-', 'o neg', 'o']),
+  Q(3, 'Math', 'What is 13 × 14?', '182', ['182']),
+  Q(3, 'Grammar', 'In “She gave him the book,” what is the indirect object?', 'Him', ['him']),
+  Q(3, 'Science', 'Which planet in our solar system rotates on its side?', 'Uranus', ['uranus']),
+  Q(3, 'Geography', 'What is the capital of Brazil?', 'Brasília', ['brasilia']),
+  Q(3, 'US History', 'Which US state was the last to join the Union in 1959?', 'Hawaii', ['hawaii']),
+  Q(3, 'Math', 'What is the area of a triangle with base 10 and height 7?', '35', ['thirty five', 'thirty-five']),
+  Q(3, 'Spelling', 'Spell “accommodate.”', 'A-C-C-O-M-M-O-D-A-T-E', ['accommodate']),
+  Q(3, 'Science', 'What is the process of a liquid turning into a gas called?', 'Evaporation (or vaporization)', ['evaporation', 'vaporization']),
+
   // 4th grade
-  Q(4, 'Math', 'What is 3/4 written as a decimal?', '0.75', ['.75', '0.75', 'point seven five']),
-  Q(4, 'Math', 'What is the next prime number after 7?', '11', ['eleven']),
-  Q(4, 'Math', 'How many degrees is a right angle?', '90', ['ninety', '90 degrees']),
-  Q(4, 'Science', 'What is the hardest natural substance?', 'Diamond', ['diamond', 'diamonds']),
-  Q(4, 'Science', 'What part of the plant makes food using sunlight?', 'The leaf', ['leaf', 'leaves']),
-  Q(4, 'Science', 'Which planet is closest to the Sun?', 'Mercury', ['mercury']),
-  Q(4, 'US History', 'In what year was the Declaration of Independence signed?', '1776', ['seventeen seventy six']),
-  Q(4, 'Geography', 'What is the longest river in South America?', 'The Amazon', ['amazon', 'amazon river']),
-  Q(4, 'Geography', 'Which US state is the largest by area?', 'Alaska', ['alaska']),
-  Q(4, 'Grammar', 'What do you call a word that means the same as another word?', 'A synonym', ['synonym']),
-  Q(4, 'Vocabulary', 'What is a word that sounds the same as another but has a different meaning, like “pair” and “pear”?', 'A homophone', ['homophone', 'homonym']),
+  Q(4, 'Science', 'What is the only metal that is liquid at standard room temperature?', 'Mercury', ['mercury']),
+  Q(4, 'Geography', 'Which US state has the longest coastline?', 'Alaska', ['alaska']),
+  Q(4, 'Math', 'What is the Roman numeral for 90?', 'XC', ['xc']),
+  Q(4, 'Science', 'What is the chemical symbol for potassium?', 'K', ['k']),
+  Q(4, 'US History', 'In what year did the Louisiana Purchase take place?', '1803', ['1803']),
+  Q(4, 'Geography', 'Through which city does the Prime Meridian pass?', 'Greenwich (London)', ['greenwich', 'london']),
+  Q(4, 'Math', 'What is 7/8 written as a decimal?', '0.875', ['.875', '0.875']),
+  Q(4, 'Grammar', 'What literary device is “The wind whispered through the trees”?', 'Personification', ['personification']),
+  Q(4, 'Science', 'What is the largest internal organ in the human body?', 'The liver', ['liver']),
+  Q(4, 'World History', 'Which empire built the Colosseum in Rome?', 'The Roman Empire', ['roman', 'romans', 'roman empire']),
+
   // 5th grade
-  Q(5, 'Math', 'What is 15% of 200?', '30', ['thirty']),
-  Q(5, 'Math', 'What is the volume of a cube with 3-inch sides, in cubic inches?', '27', ['twenty seven', 'twenty-seven']),
-  Q(5, 'Math', 'What is the Roman numeral for 50?', 'L', ['l']),
-  Q(5, 'Math', 'What is 2 to the 5th power?', '32', ['thirty two', 'thirty-two']),
-  Q(5, 'Science', 'What is the chemical symbol for gold?', 'Au', ['au']),
-  Q(5, 'Science', 'What organ pumps blood through the body?', 'The heart', ['heart']),
-  Q(5, 'Science', 'What is the largest planet in our solar system?', 'Jupiter', ['jupiter']),
-  Q(5, 'US History', 'Who wrote most of the Declaration of Independence?', 'Thomas Jefferson', ['jefferson', 'thomas jefferson']),
-  Q(5, 'US History', 'How many original colonies were there?', '13', ['thirteen']),
-  Q(5, 'Civics', 'How many US senators does each state have?', '2', ['two']),
+  Q(5, 'Science', 'What is the chemical symbol for silver?', 'Ag', ['ag']),
+  Q(5, 'Science', 'What is the chemical symbol for tungsten?', 'W', ['w']),
+  Q(5, 'Math', 'What is 12% of 250?', '30', ['thirty']),
+  Q(5, 'Math', 'What is the sum of the interior angles of a pentagon?', '540 degrees', ['540', '540 degrees']),
+  Q(5, 'Geography', 'What is the smallest independent country in the world?', 'Vatican City', ['vatican', 'vatican city']),
+  Q(5, 'Geography', 'Which country has the most natural lakes in the world?', 'Canada', ['canada']),
+  Q(5, 'US Civics', 'How many voting members are in the US House of Representatives?', '435', ['435']),
+  Q(5, 'World History', 'In what year did the Berlin Wall fall?', '1989', ['1989']),
+  Q(5, 'Science', 'What is the powerhouse organelle of a eukaryotic cell?', 'Mitochondria', ['mitochondria', 'mitochondrion']),
+  Q(5, 'Math', 'What is the square root of 196?', '14', ['fourteen']),
   Q(5, 'Geography', 'What is the capital of Australia?', 'Canberra', ['canberra']),
-  Q(5, 'World History', 'Which ancient civilization built Machu Picchu?', 'The Inca', ['inca', 'incas', 'incan']),
-  Q(5, 'Grammar', 'In “The dog chased the ball,” what is the subject?', 'The dog', ['dog']),
+  Q(5, 'Science', 'How many bones are in the human ear (each ear)?', '3', ['three']),
 ];
 
-/** A fresh board: two questions per grade, avoiding repeating a subject within a grade when possible. */
 export function newBoard(rand = Math.random): Q5[] {
   const out: Q5[] = [];
   for (const g of [1, 2, 3, 4, 5] as const) {
@@ -85,8 +82,6 @@ export function newBoard(rand = Math.random): Q5[] {
   return out;
 }
 
-/** Loose check: right if the guess has every word of the answer (any order, e.g. “gas, solid, liquid”) or of an
- *  alternative, or is one letter off a longer single-word answer (“Missisippi”). */
 export function isRight(guess: string | undefined | null, q: Q5): boolean {
   const raw = String(guess ?? '').trim(); if (!raw) return false;
   if ([q.a, ...(q.alt ?? [])].some((x) => x.trim().toLowerCase() === raw.toLowerCase())) return true;

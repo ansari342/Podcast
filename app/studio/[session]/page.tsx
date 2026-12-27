@@ -29,11 +29,11 @@ type Rec = { state: 'idle' | 'countdown' | 'rec' | 'paused'; at: number; by: str
 const SETS = [{ id: 'none', name: 'Off' }, { id: 'blur', name: 'Blur' }, { id: 'blush', name: 'Blush' }, { id: 'gallery', name: 'Gallery' }, { id: 'rose', name: 'Rosé' }, { id: 'studio', name: 'Studio' }, { id: 'brick', name: 'Loft' }, { id: 'city', name: 'Night city' }] as const;
 const REACTIONS = ['😂', '🔥', '👏', '😮', '💀', '❤️'];
 const GAME_CATS: { id: 'all' | GameCategory; label: string }[] = [
-  { id: 'all', label: 'All games' },
-  { id: 'gameshow', label: 'Game shows' },
-  { id: 'party', label: 'Party & bluff' },
-  { id: 'draft', label: 'Draft & rank' },
-  { id: 'quick', label: 'Quick hits' },
+  { id: 'all', label: 'All' },
+  { id: 'gameshow', label: 'Shows' },
+  { id: 'party', label: 'Party' },
+  { id: 'draft', label: 'Draft' },
+  { id: 'quick', label: 'Quick' },
 ];
 
 export default function Page(props: { params: Promise<{ session: string }> }) {
@@ -358,12 +358,11 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
   );
 
   const TestModeBar = showGame && testMode && (
-    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', padding: '5px 10px', borderRadius: 10, border: '1px dashed rgba(251,191,36,.45)', background: 'rgba(251,191,36,.06)', fontSize: 12, marginBottom: 10 }}>
-      <span style={{ color: 'var(--warn)', fontWeight: 700 }}>Test ({testSeats}P) · View as</span>
+    <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', marginBottom: 14 }}>
+      <span className="muted" style={{ fontSize: 12, marginRight: 4 }}>View as</span>
       {gamePeople.map((p) => (
-        <button key={p.identity} className="gb-chip-btn" aria-pressed={gameMe === p.identity} onClick={() => setActAs(p.identity)}
-          style={{ minHeight: 26, background: gameMe === p.identity ? 'var(--warn)' : undefined, color: gameMe === p.identity ? '#0B0C10' : undefined }}>
-          <span className="host-dot" style={{ background: gameMe === p.identity ? '#0B0C10' : hostColor(p.name, p.identity) }} />
+        <button key={p.identity} className="gb-chip-btn" aria-pressed={gameMe === p.identity} onClick={() => setActAs(p.identity)} style={{ minHeight: 26, fontSize: 12 }}>
+          <span className="host-dot" style={{ background: hostColor(p.name, p.identity) }} />
           {p.isLocal ? 'You' : p.name}
         </button>
       ))}
@@ -470,12 +469,12 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
       <header className="studio-top">
         <Link href="/" className="brand" aria-label="Home"><span className="brand-mark">3</span></Link>
         <TitleField value={title} onChange={(t) => store.set('title', t)} />
-        {recording && <span className="chip chip-rec"><span className={rec.state === 'rec' ? 'dot dot-live' : 'dot'} />{rec.state === 'paused' ? 'Paused' : 'REC'}{upl.pending > 6 ? ` · uploading ${upl.pending}` : ''}</span>}
-        {testMode && <span className="chip chip-test" title="Name episode “test” (3P) or “test 2” (2P) to try multiplayer games solo">Test {testSeats}P</span>}
-        {rec.state === 'idle' && upl.pending > 0 && <span className="chip chip-warn">Uploading {upl.pending} — keep tab open</span>}
+        {recording && <span className="chip chip-rec"><span className={rec.state === 'rec' ? 'dot dot-live' : 'dot'} />{rec.state === 'paused' ? 'Paused' : 'REC'}{upl.pending > 6 ? ` ${upl.pending}` : ''}</span>}
+        {testMode && <span className="chip" title="Test mode">Test {testSeats}P</span>}
+        {rec.state === 'idle' && upl.pending > 0 && <span className="chip chip-warn">Uploading {upl.pending}</span>}
         {recError && <span className="chip chip-warn" style={{ color: 'var(--rec)' }}>{recError}</span>}
         {setError && <span className="chip chip-warn">{setError}</span>}
-        {full && <span className="chip chip-warn">Storage full — delete old episodes in Library</span>}
+        {full && <span className="chip chip-warn">Storage full</span>}
         {live.status === 'connecting' && <span className="chip">Connecting…</span>}
         <span style={{ flex: 1 }} />
         <div className="avatars" title={people.map((p) => p.name).join(', ')}>
@@ -547,39 +546,33 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
             </div>
 
             {tab === 'games' && (<>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                 {GAME_CATS.map((c) => (
                   <button key={c.id} className="gb-chip-btn" aria-pressed={gameCat === c.id} onClick={() => setGameCat(c.id)}>{c.label}</button>
                 ))}
-                <span style={{ flex: 1 }} />
-                {!testMode && <span className="muted" style={{ fontSize: 12 }}>Tip: rename episode to “test” or “test 2” to try solo</span>}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(275px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10 }}>
                 {filteredGames.map((g) => {
                   const ok = isPlayable(g, gameCount); const on = boardOn(g.id);
                   return (
                     <div key={g.id} className={`game-card${ok ? '' : ' off'}`}>
-                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: 15, fontFamily: 'var(--font-head)', color: ok ? 'var(--text)' : '#717580' }}>{g.name}</div>
-                          <div className="muted" style={{ fontSize: 12, marginTop: 3, lineHeight: 1.35 }}>{g.line}</div>
-                        </div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                        <div style={{ fontWeight: 600, fontSize: 15, fontFamily: 'var(--font-head)' }}>{g.name}</div>
                         {ok ? (
-                          <button className="btn btn-primary" style={{ minHeight: 34, padding: '0 14px', fontSize: 13 }} onClick={() => { startGame(store, g.id, gamePeople, { host: gameMe }); setTab(null); }}>
+                          <button className="btn btn-primary" style={{ minHeight: 32, padding: '0 14px', fontSize: 13 }} onClick={() => { startGame(store, g.id, gamePeople, { host: gameMe }); setTab(null); }}>
                             {game?.id === g.id ? 'Restart' : 'Play'}
                           </button>
-                        ) : <span className="pill">{g.min}+ players</span>}
+                        ) : <span className="muted" style={{ fontSize: 12 }}>{g.min}+ players</span>}
                       </div>
-                      {ok && (
-                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 'auto' }}>
-                          <span className="pill">{g.layout === 'spotlight' ? 'Camera spotlight' : 'Board view'}</span>
-                          <span style={{ flex: 1 }} />
-                          <button className="btn btn-ghost" title={on ? 'Recording shows the game board — click for faces only' : 'Recording shows faces only — click to show the board'}
-                            style={{ minHeight: 26, padding: '0 8px', fontSize: 11 }} onClick={() => store.set(`board.${g.id}`, !on)}>
-                            {on ? '▣ Board on rec' : '☺ Faces only'}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <span className="muted" style={{ fontSize: 13 }}>{g.line}</span>
+                        {ok && (
+                          <button className="gb-mini-btn" title={on ? 'Recording shows board' : 'Recording shows faces only'}
+                            onClick={() => store.set(`board.${g.id}`, !on)}>
+                            {on ? 'Board' : 'Faces'}
                           </button>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </div>);
                 })}
               </div>
@@ -610,7 +603,7 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
                 <span style={{ flex: 1 }}>Agenda from {new Date(agenda.receivedAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {agenda.items.length} items</span>
                 <button className="btn" style={{ minHeight: 28, fontSize: 12 }} onClick={applyAgenda}>Use it</button>
               </div>}
-              <div style={{ fontSize: 13 }}><span style={{ color: 'var(--accent-text)', fontWeight: 700 }}>Now</span> {plan.find((p) => p.id === nowId)?.title ?? '—'} <span className="muted">· Next: {next?.title ?? 'All done'}</span></div>
+              <div style={{ fontSize: 13 }}><span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>Now</span> {plan.find((p) => p.id === nowId)?.title ?? 'None'}</div>
               <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {plan.map((p, i) => (
                   <li key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderTop: '1px solid var(--line)' }}>
@@ -780,7 +773,7 @@ function Topics({ session, store, me, onAdd, onShow }: { session: string; store:
   const tags = ['All', ...(Object.keys(lift).length ? ['Works for us'] : []), 'Debate', ...new Set(data.news.map((n) => n.section))];
   return (<>
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{tags.map((t) => <button key={t} className="gb-chip-btn" aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}</div>
-    {!data.news.length && filter === 'All' && <span className="muted" style={{ fontSize: 13 }}>Headlines couldn’t load right now — showing debates.</span>}
+    {!data.news.length && filter === 'All' && <span className="muted" style={{ fontSize: 13 }}>Showing debates</span>}
     {items.map((x) => (
       <div key={x.tag + x.t} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '10px 0', borderTop: '1px solid var(--line)' }}>
         <button className="btn" aria-pressed={mine(x.t)} title="Upvote" style={{ minHeight: 42, minWidth: 48, flexDirection: 'column', gap: 0, padding: 4, background: mine(x.t) ? 'var(--accent)' : undefined, color: mine(x.t) ? '#0B0C10' : undefined }}
