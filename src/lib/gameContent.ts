@@ -189,17 +189,18 @@ export const THERMO_PROMPTS: string[] = [
   'Give me a breakfast food', 'Give me an animal', 'Give me a vacation spot', 'Give me a song', 'Give me a phone app', 'Give me a dessert', 'Give me a superhero',
 ];
 
-/** Goldilocks 5-second categories: instant to understand, tricky under a 5s clock, zero trivia walls. */
+/** Comedy-first 5-second prompts: instant to grasp, hilarious panicked answers under a 5s clock. */
 export const NAME3: string[] = [
-  'Excuses for being late', 'Things you forget to pack', 'Famous duos', 'Famous movie villains',
-  'Countries starting with S', 'US states starting with M', 'Countries in South America', 'European capitals',
-  'Movies with a number in the title', 'Pixar movies', 'Famous TV sitcoms', 'Superheroes without superpowers',
-  'Foods you eat with a spoon', 'Yellow foods', 'Purple foods', 'Fruits with a pit',
-  'Types of pasta', 'Fast food items that are not burgers', 'Animals that live in the desert', 'Animals with stripes or spots',
-  'Sports played without a ball', 'Board games without dice', 'Things banned on airplanes', 'Things in a car glovebox',
-  'Things you find in a hotel room', 'Things in a gym bag', 'Things you can rent', 'Things you only use once',
-  'Things people lie about', 'Things people collect', 'Things people drop and break', 'Things with wheels (not cars)',
-  'Brands named after a real person', 'Famous bald celebrities', 'Songs with a place in the title', 'Words starting with Q',
+  'Terrible things to say on a first date', 'Things you should never say to a cop', 'Reasons to get kicked out of a Walmart', 'Animals you think you could beat in a fight',
+  'Celebrities you think you could beat in a fight', 'Terrible names for a baby', 'Bad excuses for missing a friend’s wedding', 'Awful gifts to get your mom',
+  'Things you do when nobody is watching', 'Things you never want to hear from your doctor', 'Things you never want to hear a pilot say', 'Lies everyone tells on a résumé',
+  'Things you should never bring to a job interview', 'Weird places to fall asleep', 'Things that would ruin a wedding', 'Terrible superpowers to be stuck with',
+  'Excuses to leave a party early', 'Things that make you look instantly guilty', 'Worst foods to eat on a first date', 'Bad things to yell in a quiet library',
+  'Signs someone is secretly rich', 'Signs someone is definitely broke', 'Things to grab first in a zombie apocalypse', 'Bad places to run into your ex',
+  'Weird things to keep in your car trunk', 'Petty reasons to unfollow someone', 'Things that instantly make someone unattractive', 'Bad things to say right before surgery',
+  'Things people brag about that nobody cares about', 'Reasons to get fired on day one', 'Things people pretend to like to seem classy', 'Bad things to put on a dating profile',
+  'Things you would do if invisible for an hour', 'Dumb ways to spend $10,000 in one day', 'Things that feel illegal but are legal', 'Worst places to run out of gas',
+  'Things you should never borrow from a friend', 'Weird hobbies to bring up on a first date', 'Things your parents still yell at you about', 'Reasons to break up over text',
 ];
 
 export const SOUNDS_TO_MAKE: string[] = [
