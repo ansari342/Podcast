@@ -46,6 +46,10 @@ function initMeta(id: GameId, people: Person[]): M {
     case 'guess-who-what': return { order: C.shuffle(who) };
     case 'tell-me-without': return { describer: someone(), word: C.pick(C.TELL_WORDS), twist: C.pick(C.TELL_TWISTS) };
     case 'guess-the-price': return { ...C.pick(C.PRICES) };
+    case 'wavelength': { const [left, right] = C.pick(C.WAVELENGTH_SPECTRUMS); return { psychic: someone(), left, right, target: 12 + Math.floor(Math.random() * 77) }; }
+    case 'bracket': { const b = C.pick(C.BRACKETS); return { title: b.title, items: b.items }; }
+    case 'two-truths': return { speaker: someone() };
+    case 'hot-take': return { take: C.pick(C.HOT_TAKES) };
   }
 }
 
@@ -214,6 +218,28 @@ function captionBody(s: SharedStore, people: Person[]): { title: string; big: st
     }
     case 'guess-the-sound': return { title: game.name, big: rev ? `Sound: ${m.sound}` : `Listen to ${name(m.maker)}…`, lines: rev ? Object.entries(s.under<string>(P + 'guess.')).map(([id, v]) => `${name(id)}: ${v}`) : ['Camera hidden from guessers'] };
     case 'tell-me-without': return { title: game.name, big: rev ? `Word: ${m.word}` : `${name(m.describer)} is describing`, lines: [`Twist: ${m.twist}`] };
+    case 'wavelength': {
+      const clue = s.get<string>(P + 'clue');
+      return { title: game.name, big: `${m.left}  ↔  ${m.right}`, lines: [...(clue ? [`Clue: “${clue}”`] : [`${name(m.psychic)} is giving a clue`]), ...(rev ? [`Target: ${m.target}%`] : [])] };
+    }
+    case 'bracket': {
+      const w = s.under<string>(P + 'w.');
+      const pair = (mi: number): [string, string] => mi < 4 ? [m.items[mi * 2], m.items[mi * 2 + 1]] : mi === 4 ? [w['0'], w['1']] : mi === 5 ? [w['2'], w['3']] : [w['4'], w['5']];
+      const cur = [0, 1, 2, 3, 4, 5, 6].find((i) => !w[String(i)]);
+      if (cur === undefined) return { title: `${game.name}: ${m.title}`, big: `🏆 ${w['6']}`, lines: ['Champion'] };
+      const [a, b] = pair(cur);
+      return { title: `${game.name}: ${m.title}`, big: `${a}  vs  ${b}`, lines: [cur < 4 ? `Quarterfinal ${cur + 1}` : cur < 6 ? `Semifinal ${cur - 3}` : 'Championship Final'] };
+    }
+    case 'two-truths': {
+      const cards = s.get<{ text: string; lie: boolean }[]>(P + 'cards');
+      if (!cards) return { title: game.name, big: `${name(m.speaker)} is writing`, lines: [] };
+      const lieIdx = cards.findIndex((c) => c.lie);
+      return { title: `${game.name}: ${name(m.speaker)}`, big: rev ? `Lie: ${['A', 'B', 'C'][lieIdx]}` : 'Spot the lie', lines: cards.map((c, i) => `${['A', 'B', 'C'][i]}. ${c.text}`) };
+    }
+    case 'hot-take': {
+      const votes = s.under<string>(P + 'vote.');
+      return { title: game.name, big: m.take, lines: rev ? Object.entries(votes).map(([id, v]) => `${name(id)}: ${v}`) : [] };
+    }
     default: return { title: game.name, big: '', lines: [] };
   }
 }
@@ -245,6 +271,7 @@ const GAME_THEME: Record<GameId, string> = {
   'imposter': 'mystery', 'imposter-question': 'mystery', 'guess-who-what': 'mystery', 'guess-the-sound': 'mystery', 'tell-me-without': 'mystery',
   'fifth-grader': 'classroom',
   'higher-lower': 'duel', 'blind-ranking': 'duel', 'tier-list': 'duel', 'snake-draft': 'duel', 'name-3-in-5': 'duel', 'trivia': 'duel', 'most-likely-to': 'duel',
+  'wavelength': 'wavelength', 'bracket': 'bracket', 'two-truths': 'noir', 'hot-take': 'heat',
 };
 
 function rarityBadge(pts: number | null) {
@@ -332,12 +359,12 @@ function ReadyBar({ people, me, isReady }: { people: Person[]; me: string; isRea
 
 /** Inline moderator picker shown before a moderated round starts so anyone can host without restarting. */
 /** Inline host picker: optionally includes "None" (all play) so 2P and 3P games can toggle moderator mode. */
-function ModPicker({ people, modId, me, allowNone, onPick }: {
-  people: Person[]; modId: string | null; me: string; allowNone?: boolean; onPick: (id: string | null) => void;
+function ModPicker({ people, modId, me, allowNone, label = 'Host', onPick }: {
+  people: Person[]; modId: string | null; me: string; allowNone?: boolean; label?: string; onPick: (id: string | null) => void;
 }) {
   return (
     <div className="gb-modbar">
-      <span className="muted" style={{ fontSize: 12, marginRight: 4 }}>Host</span>
+      <span className="muted" style={{ fontSize: 12, marginRight: 4 }}>{label}</span>
       {allowNone && (
         <button type="button" className="gb-chip-btn" aria-pressed={modId === null} onClick={() => onPick(null)}>
           All play
@@ -1046,6 +1073,41 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
           : amHost && Object.keys(guesses).length > 0 && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={reveal}>Reveal early ({Object.keys(guesses).length}/{who.length})</button>}
         {Again}
       </>); break;
+    }
+
+    case 'wavelength': {
+      const guesses = under<number>('g.');
+      if (revealed) {
+        const scored = Object.entries(guesses).map(([id, v]) => [id, wlScore(v, m.target)] as const).sort((a, b) => b[1] - a[1]);
+        const top = scored[0]?.[1] ?? 0;
+        if (top > 0) winners = scored.filter(([, s2]) => s2 === top).map(([id]) => id);
+      }
+      body = <Wavelength store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} revealed={revealed} onReveal={reveal} onNext={() => {
+        const nx = who[(who.indexOf(m.psychic) + 1 + who.length) % Math.max(1, who.length)];
+        startGame(store, 'wavelength', people, { host: m.host, psychic: nx });
+      }} />; break;
+    }
+
+    case 'bracket': {
+      body = <Bracket store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} again={() => again()} />; break;
+    }
+
+    case 'two-truths': {
+      const cards = get<{ text: string; lie: boolean }[]>('cards') ?? null;
+      const votes = under<number>('v.');
+      if (revealed && cards) {
+        const lieIdx = cards.findIndex((c) => c.lie);
+        const caught = Object.entries(votes).filter(([, idx]) => idx === lieIdx).map(([id]) => id);
+        winners = caught.length ? caught : [m.speaker];
+      }
+      body = <TwoTruths store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} revealed={revealed} onReveal={reveal} onNext={() => {
+        const nx = who[(who.indexOf(m.speaker) + 1 + who.length) % Math.max(1, who.length)];
+        startGame(store, 'two-truths', people, { host: m.host, speaker: nx });
+      }} />; break;
+    }
+
+    case 'hot-take': {
+      body = <HotTake store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} revealed={revealed} onReveal={reveal} amHost={amHost} again={() => again()} />; break;
     }
   }
 
@@ -2024,4 +2086,415 @@ function ItemPhoto({ q }: { q: string }) {
   const [ok, setOk] = useState(true);
   if (!ok) return null;
   return <img src={imageUrl(q)} alt="" onError={() => setOk(false)} style={{ maxWidth: 'min(400px, 90%)', maxHeight: 220, objectFit: 'contain', borderRadius: 14, background: '#fff', padding: 8 }} />; // eslint-disable-line @next/next/no-img-element
+}
+
+/* ---------------- Wavelength (G31) ---------------- */
+
+function wlScore(guess: number, target: number) {
+  const d = Math.abs(guess - target);
+  if (d <= 3.5) return 4;
+  if (d <= 8) return 3;
+  if (d <= 14) return 2;
+  return 0;
+}
+
+function wlWedge(v1: number, v2: number, cx = 160, cy = 160, r = 136) {
+  const a1 = Math.PI * (1 - Math.max(0, Math.min(100, v1)) / 100);
+  const a2 = Math.PI * (1 - Math.max(0, Math.min(100, v2)) / 100);
+  const x1 = cx + r * Math.cos(a1), y1 = cy - r * Math.sin(a1);
+  const x2 = cx + r * Math.cos(a2), y2 = cy - r * Math.sin(a2);
+  return `M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`;
+}
+
+function Wavelength({ store, P, m, me, people, name, setM, revealed, onReveal, onNext }: {
+  store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string;
+  setM: (patch: M) => void; revealed: boolean; onReveal: () => void; onNext: () => void;
+}) {
+  const [pos, setPos] = useState(50);
+  const [clueDraft, setClueDraft] = useState('');
+  const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
+  const who = people.map((p) => p.identity);
+  const isPsychic = m.psychic === me;
+  const guessers = people.filter((p) => p.identity !== m.psychic);
+  const guesses = store.under<number>(P + 'g.');
+  const clue = store.get<string>(P + 'clue') ?? '';
+  const myLocked = guesses[me];
+  const allLocked = guessers.length > 0 && guessers.every((p) => guesses[p.identity] !== undefined);
+  const showTarget = isPsychic || revealed;
+
+  const pickOnDial = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (isPsychic || revealed || myLocked !== undefined) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 320 - 160;
+    const y = 160 - ((e.clientY - rect.top) / rect.height) * 176;
+    if (y < -12) return;
+    const deg = (Math.atan2(Math.max(0, y), x) * 180) / Math.PI;
+    setPos(Math.round(Math.max(0, Math.min(100, (1 - deg / 180) * 100))));
+  };
+
+  const needles: { id: string; val: number; color: string; label: string }[] = revealed
+    ? Object.entries(guesses).map(([id, val]) => ({ id, val, color: hostColor(name(id), id), label: name(id) }))
+    : !isPsychic
+      ? [{ id: me, val: myLocked ?? pos, color: hostColor(name(me), me), label: 'You' }]
+      : [];
+
+  return (
+    <div className="wl-stage">
+      {!revealed && !clue && Object.keys(guesses).length === 0 && (
+        <ModPicker people={people} modId={m.psychic} me={me} label="Clue" onPick={(id) => id && setM({ psychic: id })} />
+      )}
+      <div className="gb-turn-pill">
+        <span className="host-dot" style={{ background: hostColor(name(m.psychic), m.psychic) }} />
+        {isPsychic ? 'Your clue' : `${name(m.psychic)}’s clue`}
+      </div>
+      {clue && <Big>“{clue}”</Big>}
+      {isPsychic && !clue && !revealed && (
+        <form onSubmit={(e) => { e.preventDefault(); if (clueDraft.trim()) { set({ clue: clueDraft.trim() }); setClueDraft(''); } }} style={{ display: 'flex', gap: 8 }}>
+          <input className="input" autoFocus placeholder="Optional written clue" value={clueDraft} onChange={(e) => setClueDraft(e.target.value)} style={{ width: 230, minHeight: 40 }} />
+          <button className="btn" style={{ minHeight: 40 }}>Show</button>
+        </form>
+      )}
+      <div className="wl-dial-wrap">
+        <svg viewBox="0 0 320 176" className="wl-dial-svg" onClick={pickOnDial} style={{ cursor: !isPsychic && !revealed && myLocked === undefined ? 'pointer' : 'default' }}>
+          <defs>
+            <linearGradient id="wlShell" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#1E293B" />
+              <stop offset="50%" stopColor="#151929" />
+              <stop offset="100%" stopColor="#261A30" />
+            </linearGradient>
+          </defs>
+          {/* Base semicircle */}
+          <path d={wlWedge(0, 100)} fill="url(#wlShell)" stroke="rgba(255,255,255,0.14)" strokeWidth="2" />
+          {/* Target zones (Psychic or Revealed only) */}
+          {showTarget && (
+            <g>
+              <path d={wlWedge(m.target - 14, m.target + 14)} fill="rgba(56,189,248,0.45)" />
+              <path d={wlWedge(m.target - 8, m.target + 8)} fill="rgba(255,107,61,0.72)" />
+              <path d={wlWedge(m.target - 3.5, m.target + 3.5)} fill="#FFD60A" />
+            </g>
+          )}
+          {/* Subtle dial ticks */}
+          {[0, 25, 50, 75, 100].map((t) => {
+            const a = Math.PI * (1 - t / 100);
+            return <line key={t} x1={160 + 124 * Math.cos(a)} y1={160 - 124 * Math.sin(a)} x2={160 + 136 * Math.cos(a)} y2={160 - 136 * Math.sin(a)} stroke="rgba(255,255,255,0.3)" strokeWidth="2" />;
+          })}
+          {/* Player needles */}
+          {needles.map((nd) => {
+            const a = Math.PI * (1 - nd.val / 100);
+            const tx = 160 + 128 * Math.cos(a), ty = 160 - 128 * Math.sin(a);
+            return (
+              <g key={nd.id}>
+                <line x1="160" y1="160" x2={tx} y2={ty} stroke={nd.color} strokeWidth="4" strokeLinecap="round" />
+                <circle cx={tx} cy={ty} r="6" fill={nd.color} stroke="#08090C" strokeWidth="2" />
+              </g>
+            );
+          })}
+          <circle cx="160" cy="160" r="14" fill="#F4F5F7" stroke="#08090C" strokeWidth="3" />
+        </svg>
+      </div>
+      <div className="wl-poles">
+        <div className="wl-pole left">{m.left}</div>
+        <div className="wl-pole right">{m.right}</div>
+      </div>
+      {!isPsychic && !revealed && myLocked === undefined && (
+        <>
+          <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(Number(e.target.value))} className="wl-slider" aria-label="Dial position" />
+          <button className="btn btn-primary" onClick={() => set({ [`g.${me}`]: pos })}>Lock needle</button>
+        </>
+      )}
+      {!isPsychic && !revealed && myLocked !== undefined && <span className="muted" style={{ fontSize: 13 }}>Locked</span>}
+      {!revealed && guessers.length > 0 && <ReadyBar people={guessers} me={me} isReady={(id) => guesses[id] !== undefined} />}
+      {!revealed && (isPsychic || !who.includes(m.psychic)) && (
+        <button className={allLocked ? 'btn btn-primary' : 'btn'} onClick={onReveal}>Reveal</button>
+      )}
+      {revealed && (
+        <>
+          <div className="gb-answers">
+            {guessers.map((p) => {
+              const gVal = guesses[p.identity];
+              const pts = gVal !== undefined ? wlScore(gVal, m.target) : 0;
+              return (
+                <div key={p.identity} className="gb-answer-row">
+                  <span className="host-dot" style={{ background: hostColor(p.name, p.identity) }} />
+                  <strong>{p.identity === me ? 'You' : p.name}</strong>
+                  <span className="gb-answer-val" style={{ color: pts === 4 ? '#FFD60A' : pts >= 2 ? 'var(--good)' : 'var(--muted)' }}>
+                    {gVal === undefined ? '—' : pts === 4 ? '4 pts (Bullseye!)' : `${pts} pts`}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <button className="btn btn-primary" onClick={onNext}>Next round</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- 8-Seed Tournament Bracket (G32) ---------------- */
+
+function Bracket({ store, P, m, me, people, name, setM, again }: {
+  store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string;
+  setM: (patch: M) => void; again: () => void;
+}) {
+  const [custom, setCustom] = useState<{ title: string; items: string } | null>(null);
+  const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
+  const w = store.under<string>(P + 'w.');
+  const untouched = Object.keys(w).length === 0;
+  const pair = (mi: number): [string | null, string | null] => {
+    if (mi < 4) return [m.items[mi * 2] ?? null, m.items[mi * 2 + 1] ?? null];
+    if (mi === 4) return [w['0'] ?? null, w['1'] ?? null];
+    if (mi === 5) return [w['2'] ?? null, w['3'] ?? null];
+    return [w['4'] ?? null, w['5'] ?? null];
+  };
+  const cur = [0, 1, 2, 3, 4, 5, 6].find((i) => !w[String(i)]);
+  const votes = cur !== undefined ? store.under<'a' | 'b'>(`${P}v.${cur}.`) : {};
+  const myVote = votes[me];
+  const aVoters = Object.entries(votes).filter(([, v]) => v === 'a').map(([id]) => id);
+  const bVoters = Object.entries(votes).filter(([, v]) => v === 'b').map(([id]) => id);
+  const allVoted = people.length > 0 && Object.keys(votes).length >= people.length;
+  const [a, b] = cur !== undefined ? pair(cur) : [null, null];
+  const roundLabel = cur === undefined ? 'Champion' : cur < 4 ? `Quarterfinal ${cur + 1}` : cur < 6 ? `Semifinal ${cur - 3}` : 'Final';
+  const advance = (winner: string) => { if (cur !== undefined) set({ [`w.${cur}`]: winner }); };
+
+  return (<>
+    <Big>{m.title}</Big>
+    {untouched && (
+      <div className="gb-subcard" style={{ width: '100%' }}>
+        <Row>
+          {C.BRACKETS.map((br) => (
+            <button key={br.title} className="gb-chip-btn" aria-pressed={m.title === br.title}
+              onClick={() => { setCustom(null); setM({ title: br.title, items: br.items }); }}>{br.title}</button>
+          ))}
+          <button className="gb-chip-btn" onClick={() => setCustom(custom ? null : { title: '', items: '' })}>Custom</button>
+        </Row>
+        {custom && (
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const items = custom.items.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+            if (!custom.title.trim() || items.length < 8) return;
+            setM({ title: custom.title.trim(), items: items.slice(0, 8) }); setCustom(null);
+          }} style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', maxWidth: 460 }}>
+            <input className="input" placeholder="Bracket title" value={custom.title} onChange={(e) => setCustom({ ...custom, title: e.target.value })} />
+            <textarea className="input" rows={3} placeholder="8 contenders, separated by commas" value={custom.items} onChange={(e) => setCustom({ ...custom, items: e.target.value })} style={{ padding: '8px 12px' }} />
+            <button className="btn btn-primary">Start bracket</button>
+          </form>
+        )}
+      </div>
+    )}
+
+    {cur !== undefined && a && b ? (<>
+      <span className="muted" style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase' }}>{roundLabel}</span>
+      <div className="br-matchup">
+        <button className={`br-card${myVote === 'a' ? ' voted' : ''}`} onClick={() => people.length === 1 ? advance(a) : set({ [`v.${cur}.${me}`]: 'a' })}>
+          <span>{a}</span>
+          {aVoters.length > 0 && <div style={{ display: 'flex', gap: 4 }}>{aVoters.map((id) => <span key={id} className="host-dot" title={name(id)} style={{ background: hostColor(name(id), id), width: 10, height: 10 }} />)}</div>}
+        </button>
+        <div className="gb-vs-badge">VS</div>
+        <button className={`br-card${myVote === 'b' ? ' voted' : ''}`} onClick={() => people.length === 1 ? advance(b) : set({ [`v.${cur}.${me}`]: 'b' })}>
+          <span>{b}</span>
+          {bVoters.length > 0 && <div style={{ display: 'flex', gap: 4 }}>{bVoters.map((id) => <span key={id} className="host-dot" title={name(id)} style={{ background: hostColor(name(id), id), width: 10, height: 10 }} />)}</div>}
+        </button>
+      </div>
+      {people.length > 1 && (
+        <Row>
+          {aVoters.length > bVoters.length && <button className={allVoted ? 'btn btn-primary' : 'btn'} onClick={() => advance(a)}>Advance {a}</button>}
+          {bVoters.length > aVoters.length && <button className={allVoted ? 'btn btn-primary' : 'btn'} onClick={() => advance(b)}>Advance {b}</button>}
+          {allVoted && aVoters.length === bVoters.length && (
+            <>
+              <button className="btn" onClick={() => advance(a)}>Pick {a}</button>
+              <button className="btn" onClick={() => advance(b)}>Pick {b}</button>
+              <button className="btn btn-primary" onClick={() => advance(Math.random() < 0.5 ? a : b)}>Coin flip</button>
+            </>
+          )}
+        </Row>
+      )}
+    </>) : (
+      <>
+        <div className="gb-stamp">🏆 {w['6']}</div>
+        <button className="btn btn-primary" onClick={again}>New bracket</button>
+      </>
+    )}
+
+    {/* Visual 3-column tournament tree */}
+    <div className="br-tree">
+      {[
+        { label: 'Quarterfinals', idxs: [0, 1, 2, 3] },
+        { label: 'Semifinals', idxs: [4, 5] },
+        { label: 'Final', idxs: [6] },
+      ].map((col) => (
+        <div key={col.label} className="br-col">
+          <span className="br-col-label">{col.label}</span>
+          {col.idxs.map((mi) => {
+            const [pa, pb] = pair(mi); const win = w[String(mi)];
+            return (
+              <div key={mi} className={`br-pair${cur === mi ? ' live' : ''}`}>
+                <div className={`br-slot${win ? (win === pa ? ' win' : ' out') : ''}`}><span>{pa ?? '—'}</span>{win && win === pa && <span>✓</span>}</div>
+                <div className={`br-slot${win ? (win === pb ? ' win' : ' out') : ''}`}><span>{pb ?? '—'}</span>{win && win === pb && <span>✓</span>}</div>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  </>);
+}
+
+/* ---------------- Two Truths, One Lie (G33) ---------------- */
+
+function TwoTruths({ store, P, m, me, people, name, setM, revealed, onReveal, onNext }: {
+  store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string;
+  setM: (patch: M) => void; revealed: boolean; onReveal: () => void; onNext: () => void;
+}) {
+  const [t1, setT1] = useState(''); const [t2, setT2] = useState(''); const [lie, setLie] = useState('');
+  const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
+  const who = people.map((p) => p.identity);
+  const cards = store.get<{ text: string; lie: boolean }[]>(P + 'cards') ?? null;
+  const isSpeaker = m.speaker === me;
+  const guessers = people.filter((p) => p.identity !== m.speaker);
+  const votes = store.under<number>(P + 'v.');
+  const myVote = votes[me];
+  const allVoted = guessers.length > 0 && guessers.every((p) => votes[p.identity] !== undefined);
+  const LETTERS = ['A', 'B', 'C'];
+
+  if (!cards) {
+    return (<>
+      <ModPicker people={people} modId={m.speaker} me={me} label="Speaker" onPick={(id) => id && setM({ speaker: id })} />
+      {isSpeaker ? (
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          if (!t1.trim() || !t2.trim() || !lie.trim()) return;
+          const shuffled = C.shuffle([
+            { text: t1.trim(), lie: false },
+            { text: t2.trim(), lie: false },
+            { text: lie.trim(), lie: true },
+          ]);
+          set({ cards: shuffled });
+        }} style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 480 }}>
+          <Big>Your stories</Big>
+          <input className="input" autoFocus placeholder="Truth 1" value={t1} onChange={(e) => setT1(e.target.value)} />
+          <input className="input" placeholder="Truth 2" value={t2} onChange={(e) => setT2(e.target.value)} />
+          <input className="input" placeholder="The lie" value={lie} onChange={(e) => setLie(e.target.value)} style={{ borderColor: 'rgba(244,63,94,.45)' }} />
+          <button className="btn btn-primary" disabled={!t1.trim() || !t2.trim() || !lie.trim()}>Shuffle & show</button>
+        </form>
+      ) : (
+        <div className="gb-booth">
+          <Big>{name(m.speaker)} is writing</Big>
+          <span className="muted" style={{ fontSize: 13 }}>Two truths and one lie</span>
+        </div>
+      )}
+    </>);
+  }
+
+  return (<>
+    <div className="gb-turn-pill">
+      <span className="host-dot" style={{ background: hostColor(name(m.speaker), m.speaker) }} />
+      {isSpeaker ? 'Your turn' : `Spot ${name(m.speaker)}’s lie`}
+    </div>
+    <div className="tt-grid">
+      {cards.map((c, i) => {
+        const votersHere = Object.entries(votes).filter(([, idx]) => idx === i).map(([id]) => id);
+        const cls = revealed ? (c.lie ? 'lie' : 'truth') : myVote === i ? 'picked' : '';
+        return (
+          <button key={i} type="button" disabled={isSpeaker || revealed}
+            className={`tt-card ${cls}`} onClick={() => set({ [`v.${me}`]: i })}>
+            <span className="tt-letter">{LETTERS[i]}</span>
+            <span style={{ flex: 1, fontSize: 16, fontWeight: 600 }}>{c.text}</span>
+            {isSpeaker && !revealed && c.lie && <span className="pill" style={{ background: 'rgba(244,63,94,.25)', color: '#FDA4AF' }}>LIE</span>}
+            {revealed && <span className="pill" style={{ background: c.lie ? '#E5484D' : '#10B981', color: c.lie ? '#fff' : '#052E16' }}>{c.lie ? 'LIE' : 'TRUTH'}</span>}
+            {revealed && votersHere.length > 0 && (
+              <div style={{ display: 'flex', gap: 4 }}>
+                {votersHere.map((id) => <span key={id} className="host-dot" title={name(id)} style={{ background: hostColor(name(id), id), width: 10, height: 10 }} />)}
+              </div>
+            )}
+          </button>
+        );
+      })}
+    </div>
+    {!revealed && guessers.length > 0 && <ReadyBar people={guessers} me={me} isReady={(id) => votes[id] !== undefined} />}
+    {!revealed && (isSpeaker || !who.includes(m.speaker)) && (
+      <button className={allVoted ? 'btn btn-primary' : 'btn'} onClick={onReveal}>Reveal lie</button>
+    )}
+    {revealed && <button className="btn btn-primary" onClick={onNext}>Next speaker</button>}
+  </>);
+}
+
+/* ---------------- Hot Take (G34) ---------------- */
+
+const STANCES = [
+  { id: 'Agree', emoji: '🔥', cls: 's-agree' },
+  { id: 'Mild', emoji: '👀', cls: 's-mild' },
+  { id: 'Disagree', emoji: '🤨', cls: 's-disagree' },
+  { id: 'Criminal', emoji: '💀', cls: 's-criminal' },
+] as const;
+
+function HotTake({ store, P, m, me, people, name, setM, revealed, onReveal, amHost, again }: {
+  store: SharedStore; P: string; m: M; me: string; people: Person[]; name: (id: string) => string;
+  setM: (patch: M) => void; revealed: boolean; onReveal: () => void; amHost: boolean; again: () => void;
+}) {
+  const [custom, setCustom] = useState<string | null>(null);
+  const set = (kv: Record<string, unknown>) => store.setMany(Object.fromEntries(Object.entries(kv).map(([k, v]) => [P + k, v])));
+  const votes = store.under<string>(P + 'vote.');
+  const mine = votes[me];
+  const allVoted = people.length > 0 && Object.keys(votes).length >= people.length;
+  const endsAt = store.get<number>(P + 'endsAt');
+  const hotSeat = store.get<string>(P + 'seat');
+
+  return (<>
+    <Big>“{m.take}”</Big>
+    {!revealed && Object.keys(votes).length === 0 && (
+      custom === null
+        ? <button type="button" className="btn btn-ghost" style={{ minHeight: 28, fontSize: 12 }} onClick={() => setCustom('')}>Custom take</button>
+        : <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { setM({ take: custom.trim() }); setCustom(null); } }} style={{ display: 'flex', gap: 8 }}>
+            <input className="input" autoFocus placeholder="Drop your take" value={custom} onChange={(e) => setCustom(e.target.value)} style={{ width: 280, minHeight: 38 }} />
+            <button className="btn btn-primary" style={{ minHeight: 38 }}>Set</button>
+          </form>
+    )}
+    {!revealed ? (
+      <>
+        <div className="ht-grid">
+          {STANCES.map((s) => (
+            <button key={s.id} type="button" className={`ht-btn ${s.cls}${mine === s.id ? ' picked' : ''}`} onClick={() => set({ [`vote.${me}`]: s.id })}>
+              <span>{s.emoji}</span><span>{s.id}</span>
+            </button>
+          ))}
+        </div>
+        <ReadyBar people={people} me={me} isReady={(id) => votes[id] !== undefined} />
+        {allVoted ? <button className="btn btn-primary" onClick={onReveal}>Reveal</button>
+          : amHost && Object.keys(votes).length > 0 && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={onReveal}>Reveal early</button>}
+      </>
+    ) : (
+      <>
+        <div className="gb-answers">
+          {people.map((p) => {
+            const v = votes[p.identity];
+            const st = STANCES.find((x) => x.id === v);
+            return (
+              <div key={p.identity} className="gb-answer-row">
+                <span className="host-dot" style={{ background: hostColor(p.name, p.identity) }} />
+                <strong>{p.identity === me ? 'You' : p.name}</strong>
+                <span className="gb-answer-val">{st ? `${st.emoji} ${st.id}` : '—'}</span>
+              </div>
+            );
+          })}
+        </div>
+        {endsAt ? (
+          <>
+            {hotSeat && <div className="gb-turn-pill">🔥 {name(hotSeat)} on the hot seat</div>}
+            <Timer endsAt={endsAt} totalMs={45_000} />
+          </>
+        ) : (
+          <Row>
+            {people.map((p) => (
+              <button key={p.identity} className="btn" style={{ minHeight: 36, fontSize: 13 }}
+                onClick={() => set({ seat: p.identity, endsAt: Date.now() + 45_000 })}>
+                45s hot seat: {p.identity === me ? 'Me' : p.name}
+              </button>
+            ))}
+          </Row>
+        )}
+        <button className="btn btn-primary" onClick={again}>Next take</button>
+      </>
+    )}
+  </>);
 }

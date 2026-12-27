@@ -4,7 +4,8 @@
 export type GameId =
   | 'imposter' | 'imposter-question' | 'tier-list' | 'fast-money' | 'blind-ranking' | 'auction-draft' | 'snake-draft'
   | 'most-likely-to' | 'red-green-flag' | 'higher-lower' | 'trivia' | 'thermostat' | 'thermostat-questions'
-  | 'name-3-in-5' | 'guess-the-sound' | 'tell-me-without' | 'guess-the-price' | 'family-feud' | 'fifth-grader' | 'fast-money-mod' | 'fifteen' | 'rare-air' | 'guess-who-what';
+  | 'name-3-in-5' | 'guess-the-sound' | 'tell-me-without' | 'guess-the-price' | 'family-feud' | 'fifth-grader' | 'fast-money-mod' | 'fifteen' | 'rare-air' | 'guess-who-what'
+  | 'wavelength' | 'hot-take' | 'two-truths' | 'bracket';
 
 export type GameCategory = 'party' | 'draft' | 'gameshow' | 'quick';
 
@@ -17,6 +18,14 @@ export type Game = {
 };
 
 export const GAMES: Game[] = [
+  { id: 'wavelength', code: 'G31', name: 'Wavelength', line: 'Hit the hidden dial target', min: 2, boardOnRecording: true, layout: 'board', category: 'gameshow',
+    rules: { 2: 'One player sees the secret target on the spectrum and gives one clue aloud. The other drags the dial needle as close as possible.', 3: 'One player gives a clue for the hidden target. The other two place their needles on the dial. Closest scores up to 4 points.' } },
+  { id: 'bracket', code: 'G32', name: 'Bracket', line: '8-seed knockout tournament', min: 1, boardOnRecording: true, layout: 'board', category: 'draft',
+    rules: { 1: 'Pick winners match by match until one champion stands.', 2: 'Vote head to head through an 8-seed bracket. Debate any ties.', 3: 'Vote through an 8-seed bracket. Majority advances each matchup.' } },
+  { id: 'two-truths', code: 'G33', name: 'Two Truths', line: 'Spot the one fake story', min: 2, boardOnRecording: true, layout: 'spotlight', category: 'party',
+    rules: { 2: 'One player enters two truths and one lie (auto-shuffled). Grill them aloud, then pick the lie.', 3: 'One player enters two truths and one lie (auto-shuffled). The others interrogate and vote on the lie.' } },
+  { id: 'hot-take', code: 'G34', name: 'Hot Take', line: 'Defend the take in 45s', min: 2, boardOnRecording: true, layout: 'spotlight', category: 'quick',
+    rules: { 2: 'Lock your stance privately, reveal, then put the hottest take on the 45-second clock.', 3: 'Lock your stance privately, reveal, then put the minority take on the 45-second hot seat.' } },
   { id: 'imposter', code: 'G1', name: 'Imposter', line: 'Find who missed the word', min: 3, boardOnRecording: false, layout: 'spotlight', category: 'party',
     rules: { 3: 'Two players get the secret word. The imposter gets only the category and an optional hint. Give one-word clues for 3 rounds, then vote.' } },
   { id: 'imposter-question', code: 'G16', name: 'Imposter question', line: 'Spot the different question', min: 3, boardOnRecording: true, layout: 'board', category: 'party',

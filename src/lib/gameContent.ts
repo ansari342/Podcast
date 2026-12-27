@@ -249,3 +249,63 @@ export const TOPICS_EVERGREEN: string[] = [
   'Would you take a one-way trip to Mars?', 'Is college still worth it?', 'Is AI going to take our jobs?', 'Best decade for music?',
   'Should you split the bill on a first date?', 'Is it rude to keep your phone on the table at dinner?',
 ];
+
+/** Wavelength spectrum pairs: [left 0%, right 100%]. */
+export const WAVELENGTH_SPECTRUMS: [string, string][] = [
+  ['Harmless white lie', 'Instant breakup'],
+  ['Normal at 9 AM', 'Psychopath at 9 AM'],
+  ['Overrated', 'Underrated'],
+  ['Worst first date', 'Best first date'],
+  ['Broke energy', 'Secretly rich'],
+  ['Easy to fight', 'Would destroy you'],
+  ['Guilty pleasure', 'Actually embarrassing'],
+  ['Normal pet', 'Felony pet'],
+  ['Great name for a dog', 'Great name for a baby'],
+  ['Zero skill', 'Takes years to master'],
+  ['Light snack', 'Full meal'],
+  ['Worth every penny', 'Total scam'],
+  ['Funny', 'Cringe'],
+  ['Safe topic at dinner', 'Starts a family war'],
+  ['Forgettable', 'Iconic'],
+  ['Soft', 'Unforgiving'],
+  ['Good superpower', 'Cursed superpower'],
+  ['Acceptable late', 'Unforgivable late'],
+  ['Feels illegal', 'Feels heroic'],
+  ['Bad movie', 'Masterpiece'],
+];
+
+/** Hot Take controversial statements for instant podcast debates. */
+export const HOT_TAKES: string[] = [
+  'Breakfast food is the most overrated meal category.',
+  'Movies longer than two hours should be illegal.',
+  'Cold pizza is better than hot pizza.',
+  'Texting “k” is completely fine and people overreact.',
+  'Sleeping with socks on is objectively superior.',
+  'Going to big stadium concerts is a waste of money.',
+  'Most people who love coffee just love milk and sugar.',
+  'Reclining your airplane seat is always acceptable.',
+  'Dog people are way more annoying than cat people.',
+  'Small talk is actually a great social skill.',
+  'Fries are better than burgers at almost every fast food place.',
+  'Listening to audiobooks does not count as reading.',
+  'Group trips with more than four people never work.',
+  'Voice notes longer than 30 seconds are disrespectful.',
+  'The book is almost never better than the movie.',
+  'Sparkling water tastes like static and sadness.',
+  'Watching shows at 1.5x speed is completely valid.',
+  'Hosting guests at your house is worse than going out.',
+  'Being five minutes early is worse than being five minutes late.',
+  'Cereal is soup.',
+];
+
+/** 8-seed knockout brackets for Bracket mode. */
+export const BRACKETS: { title: string; items: string[] }[] = [
+  { title: 'Best Fast Food Fries', items: ['McDonald’s', 'Chick-fil-A', 'Five Guys', 'Popeyes', 'Arby’s Curly', 'Wendy’s', 'Shake Shack', 'In-N-Out'] },
+  { title: 'Greatest TV Show', items: ['Breaking Bad', 'The Sopranos', 'Game of Thrones', 'The Office', 'Succession', 'Stranger Things', 'Avatar: TLA', 'Attack on Titan'] },
+  { title: 'Best Superpower', items: ['Teleportation', 'Time Travel', 'Invisibility', 'Flight', 'Mind Reading', 'Super Speed', 'Healing', 'Stop Time'] },
+  { title: 'Best Pixar Movie', items: ['Toy Story', 'The Incredibles', 'Ratatouille', 'Finding Nemo', 'Up', 'Monsters, Inc.', 'WALL-E', 'Coco'] },
+  { title: 'Worst Minor Inconvenience', items: ['Slow Wi-Fi', 'Stubbed Toe', 'Wet Socks', 'Phone at 1%', 'Biting Your Cheek', 'Traffic Jam', 'Tangled Earbuds', 'Forgot Charger'] },
+  { title: 'Best Fast Food Chain', items: ['Chick-fil-A', 'In-N-Out', 'Chipotle', 'McDonald’s', 'Taco Bell', 'Popeyes', 'Raising Cane’s', 'Wingstop'] },
+  { title: 'Best Dessert', items: ['Cheesecake', 'Warm Brownie', 'Ice Cream', 'Tiramisu', 'Churros', 'Apple Pie', 'Baklava', 'Chocolate Chip Cookie'] },
+  { title: 'Greatest Video Game', items: ['Minecraft', 'GTA V', 'Zelda: BOTW', 'Elden Ring', 'Red Dead 2', 'Super Mario 64', 'Halo 3', 'The Last of Us'] },
+];
