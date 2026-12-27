@@ -268,12 +268,9 @@ function Secret({ children, label = 'Private', hideable = false }: { children: R
 function BoothCard({ activeName, nextLabel }: { activeName: string; nextLabel?: string }) {
   return (
     <div className="gb-booth">
-      <div className="gb-booth-badge"><Icon name="shield" size={14} />Soundproof booth</div>
+      <div className="gb-booth-badge"><Icon name="shield" size={14} />Soundproof</div>
       <Big>{activeName} is up</Big>
-      <p className="muted" style={{ margin: 0, maxWidth: 360, fontSize: 14 }}>
-        Audio and questions stay hidden until your turn.
-      </p>
-      {nextLabel && <span className="muted" style={{ fontSize: 12 }}>{nextLabel}</span>}
+      {nextLabel && <span className="muted" style={{ fontSize: 13 }}>{nextLabel}</span>}
     </div>
   );
 }
@@ -297,10 +294,18 @@ function ReadyBar({ people, me, isReady }: { people: Person[]; me: string; isRea
 }
 
 /** Inline moderator picker shown before a moderated round starts so anyone can host without restarting. */
-function ModPicker({ people, modId, me, onPick }: { people: Person[]; modId: string; me: string; onPick: (id: string) => void }) {
+/** Inline host picker: optionally includes "None" (all play) so 2P and 3P games can toggle moderator mode. */
+function ModPicker({ people, modId, me, allowNone, onPick }: {
+  people: Person[]; modId: string | null; me: string; allowNone?: boolean; onPick: (id: string | null) => void;
+}) {
   return (
     <div className="gb-modbar">
       <span className="muted" style={{ fontSize: 12, marginRight: 4 }}>Host</span>
+      {allowNone && (
+        <button type="button" className="gb-chip-btn" aria-pressed={modId === null} onClick={() => onPick(null)}>
+          All play
+        </button>
+      )}
       {people.map((p) => (
         <button key={p.identity} type="button" className="gb-chip-btn" aria-pressed={modId === p.identity} onClick={() => onPick(p.identity)}>
           <span className="host-dot" style={{ background: hostColor(p.name, p.identity) }} />
@@ -310,6 +315,14 @@ function ModPicker({ people, modId, me, onPick }: { people: Person[]; modId: str
     </div>
   );
 }
+
+/** Optional-moderator resolver for Family Feud, $15, and Auction Draft (works for both 2P and 3P). */
+const resolveMod = (m: M, who: string[]): string | null => {
+  if (who.length < 2) return null;
+  if (m.mod === null) return null;
+  if (typeof m.mod === 'string' && who.includes(m.mod)) return m.mod;
+  return who.length >= 3 && m.host && who.includes(m.host) ? m.host : null;
+};
 
 export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }: {
   store: SharedStore; me: string; people: Person[]; isHost: boolean;
@@ -337,11 +350,13 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
   // The host is whoever pressed Play (or was swapped in); falls back to room creator if host left.
   const amHost = m.host && who.includes(m.host) ? m.host === me : isHost;
   const nextHost = () => {
-    const idx = who.indexOf(m.host);
+    const curHost = resolveMod(m, who) ?? m.host;
+    const idx = who.indexOf(curHost);
     return who[(idx + 1 + who.length) % Math.max(1, who.length)] ?? me;
   };
   const again = (newHost?: string) => startGame(store, g.id, people, {
     host: newHost ?? m.host ?? me,
+    ...(newHost ? { mod: newHost } : m.mod !== undefined ? { mod: m.mod } : {}),
     ...(g.id === 'auction-draft' ? { blind: !!m.blind } : {}),
     ...(g.id === 'blind-ranking' ? { mode: m.mode ?? 'slots' } : {}),
   });
@@ -424,15 +439,15 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       if (m.phase === 'reveal') winners = impWin();
       body = (<>
         {m.phase === 'answer' && (<>
-          <Secret hideable label="Your private question">{m.imp === me ? m.iq : m.q}</Secret>
-          {Answer({ k: 'ans', placeholder: 'Type your answer privately' })}
+          <Secret hideable label="Question">{m.imp === me ? m.iq : m.q}</Secret>
+          {Answer({ k: 'ans', placeholder: 'Answer' })}
           <ReadyBar people={people} me={me} isReady={(id) => ans[id] !== undefined} />
           {allAnswered
-            ? <button className="btn btn-primary" onClick={() => setM({ phase: 'answers' })}>Reveal answers</button>
-            : amHost && answered > 0 && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => setM({ phase: 'answers' })}>Reveal early ({answered}/{who.length})</button>}
+            ? <button className="btn btn-primary" onClick={() => setM({ phase: 'answers' })}>Reveal</button>
+            : amHost && answered > 0 && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => setM({ phase: 'answers' })}>Reveal early</button>}
         </>)}
         {m.phase === 'answers' && (<>
-          <Big>Reveal your answers one by one</Big>
+          <Big>Answers</Big>
           <div className="gb-answers" style={{ minWidth: 300 }}>
             {people.map((p) => { const a = ans[p.identity]; return (
               <div key={p.identity} className="gb-answer-row" style={{ justifyContent: 'space-between' }}>
@@ -440,25 +455,24 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
                   <span className="host-dot" style={{ background: hostColor(p.name, p.identity) }} />
                   <strong>{p.identity === me ? 'You' : p.name}</strong>
                 </span>
-                {a === undefined ? <span className="muted">No answer</span>
+                {a === undefined ? <span className="muted">None</span>
                   : shown[p.identity] ? <span className="gb-answer-val">{a}</span>
-                  : p.identity === me ? <button className="btn btn-primary" style={{ minHeight: 32 }} onClick={() => set({ [`shown.${me}`]: true })}>Reveal mine</button>
+                  : p.identity === me ? <button className="btn btn-primary" style={{ minHeight: 30 }} onClick={() => set({ [`shown.${me}`]: true })}>Reveal</button>
                   : <span className="muted">Hidden</span>}
               </div>); })}
           </div>
-          {!allShown && amHost && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => set(Object.fromEntries(Object.keys(ans).map((id) => [`shown.${id}`, true])))}>Reveal everyone’s</button>}
+          {!allShown && amHost && <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => set(Object.fromEntries(Object.keys(ans).map((id) => [`shown.${id}`, true])))}>Reveal all</button>}
           {allShown && (reader === me
-            ? <><Secret label="Read the real question out loud">{m.q}</Secret><button className="btn btn-primary" onClick={() => setM({ phase: 'question' })}>Show question to everyone</button></>
-            : <div className="gb-turn-pill">{name(reader)} is reading the real question out loud…</div>)}
+            ? <><Secret label="Read aloud">{m.q}</Secret><button className="btn btn-primary" onClick={() => setM({ phase: 'question' })}>Show question</button></>
+            : <span className="muted" style={{ fontSize: 13 }}>{name(reader)} is reading</span>)}
         </>)}
         {qOut && (<><Big>{m.q}</Big>{Answers({ k: 'ans' })}</>)}
-        {m.phase === 'question' && <button className="btn btn-primary" onClick={() => setM({ phase: 'vote' })}>Start voting</button>}
+        {m.phase === 'question' && <button className="btn btn-primary" onClick={() => setM({ phase: 'vote' })}>Vote</button>}
         {m.phase === 'vote' && (<>
-          <span>Who got the fake question?</span>
           {VotePeople({ k: 'vote', among: others.length ? others : people })}
           <ReadyBar people={people} me={me} isReady={(id) => get(`vote.${id}`) !== undefined} />
-          {allVoted ? <button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal imposter</button>
-            : amHost && voted('vote') > 0 && <button className="btn btn-ghost" style={{ fontSize: 13 }} onClick={() => setM({ phase: 'reveal' })}>Reveal early ({voted('vote')}/{who.length})</button>}
+          {allVoted ? <button className="btn btn-primary" onClick={() => setM({ phase: 'reveal' })}>Reveal</button>
+            : amHost && voted('vote') > 0 && <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setM({ phase: 'reveal' })}>Reveal early</button>}
         </>)}
         {m.phase === 'reveal' && (<>
           <Good>{name(m.imp)} was the imposter</Good>
@@ -509,14 +523,11 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
               onClick={() => set({ [`sel.${me}`]: sel === it ? null : it })}>{it}</button>
           ))}
         </Row>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <span className="muted" style={{ fontSize: 13 }}>{sel ? `Tap a tier for “${sel}”` : 'Tap an item, then tap a tier.'}</span>
-          {selPlaced && <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: 12 }} onClick={() => set({ [`tier.${slug(sel!)}`]: null, [`sel.${me}`]: null })}>Remove from tier</button>}
-        </div>
+        {selPlaced && <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: 12 }} onClick={() => set({ [`tier.${slug(sel!)}`]: null, [`sel.${me}`]: null })}>Unplace</button>}
         <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) { set({ [`add.${Date.now()}`]: text.trim() }); setText(''); } }} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <input className="input" placeholder="Add an item" value={text} onChange={(e) => setText(e.target.value)} style={{ width: 220, minHeight: 40 }} /><button className="btn" style={{ minHeight: 40 }}>Add</button>
-          <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => setCustomTopic(customTopic === null ? '' : null)}>Your own…</button>
-          <button type="button" className="btn" style={{ minHeight: 40 }} onClick={() => again()}>New topic</button>
+          <input className="input" placeholder="Add item" value={text} onChange={(e) => setText(e.target.value)} style={{ width: 200, minHeight: 38 }} /><button className="btn" style={{ minHeight: 38 }}>Add</button>
+          <button type="button" className="btn" style={{ minHeight: 38 }} onClick={() => setCustomTopic(customTopic === null ? '' : null)}>Custom</button>
+          <button type="button" className="btn" style={{ minHeight: 38 }} onClick={() => again()}>New</button>
         </form>
       </>); break;
     }
@@ -553,8 +564,8 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
         <Big>{m.topic}</Big>
         {!anyPlacedEver && shown === 0 && (
           <div className="gb-modbar">
-            <button className="gb-chip-btn" aria-pressed={mode === 'slots'} onClick={() => setM({ mode: 'slots' })}>#1–#5 (1 per slot)</button>
-            <button className="gb-chip-btn" aria-pressed={mode === 'tiers'} onClick={() => setM({ mode: 'tiers' })}>S–F Tiers</button>
+            <button className="gb-chip-btn" aria-pressed={mode === 'slots'} onClick={() => setM({ mode: 'slots' })}>1 to 5</button>
+            <button className="gb-chip-btn" aria-pressed={mode === 'tiers'} onClick={() => setM({ mode: 'tiers' })}>S to F</button>
           </div>
         )}
         {item !== undefined ? (<>
@@ -595,16 +606,19 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
     }
 
     case 'auction-draft': {
-      const a = auctionState(store, P, m, auctionBidders(m, who));
+      const bp = auctionBidders(m, who);
+      const a = auctionState(store, P, m, bp);
+      const mod = resolveMod(m, who);
       body = (<>
         <Auction store={store} P={P} m={m} me={me} people={people} name={name} amHost={amHost} setM={setM} />
         {a.done && (<>
-          <span>Best build?</span>
-          {VotePeople({ k: 'vote', among: people.filter((p) => auctionBidders(m, who).includes(p.identity)) })}
-          {voted('vote') > 0 && <span className="muted">{Object.entries(tally('vote')).map(([id, n]) => `${name(id)} ${n}`).join(' · ')}</span>}
+          {bp.length > 1 ? (<>
+            {VotePeople({ k: 'vote', among: people.filter((p) => bp.includes(p.identity)) })}
+            {voted('vote') > 0 && <span className="muted" style={{ fontSize: 13 }}>{Object.entries(tally('vote')).map(([id, n]) => `${name(id)} ${n}`).join(', ')}</span>}
+          </>) : <Good>Done</Good>}
           <Row>
             {Again}
-            {who.length >= 3 && <button className="btn" onClick={() => again(nextHost())}>Swap moderator</button>}
+            {mod && <button className="btn" onClick={() => again(nextHost())}>Swap host</button>}
           </Row>
         </>)}
       </>); break;
@@ -746,7 +760,7 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       const f = feudState(store, P, m, who); winners = feudWinners(f);
       body = (<>
         <FamilyFeud store={store} P={P} m={m} me={me} people={people} name={name} setM={setM} />
-        {f.over && <Row>{Again}{who.length >= 3 && <button className="btn" onClick={() => again(nextHost())}>Swap host</button>}</Row>}
+        {f.over && <Row>{Again}{f.host && <button className="btn" onClick={() => again(nextHost())}>Swap host</button>}</Row>}
       </>); break;
     }
 
@@ -795,17 +809,15 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       };
       const w = revealed ? closest() : null; if (w?.length) winners = w;
       body = (<>
-        {holder ? <Secret hideable label="Your secret number (1–10)">{m.n}</Secret> : <Big>{name(m.holder)} has a secret number from 1 to 10</Big>}
-        {g.id === 'thermostat'
-          ? <span className="muted" style={{ fontSize: 13 }}>{holder ? 'Act it out silently.' : 'Guess 1 to 10.'}</span>
-          : <><span className="muted">{holder ? 'Answer each prompt at the level of your number (1 = worst, 10 = best).' : 'Ask prompts like these, then lock in 1–10:'}</span><Row>{m.prompts.map((p: string) => <span key={p} className="chip">{p}</span>)}</Row></>}
-        {!holder && !revealed && Answer({ k: 'guess', placeholder: '1–10', numeric: true })}
+        {holder ? <Secret hideable label="Number">{m.n}</Secret> : <Big>{name(m.holder)}’s number (1 to 10)</Big>}
+        {g.id === 'thermostat-questions' && <Row>{m.prompts.map((p: string) => <span key={p} className="chip">{p}</span>)}</Row>}
+        {!holder && !revealed && Answer({ k: 'guess', placeholder: '1 to 10', numeric: true })}
         {!revealed && guessers.length > 0 && <ReadyBar people={guessers} me={me} isReady={(id) => guesses[id] !== undefined} />}
         {revealed ? (<>
-          <Good>The number was {m.n}{w?.length ? ` · Closest: ${w.map(name).join(' & ')}` : ''}</Good>
+          <Good>{m.n}{w?.length ? ` (${w.map(name).join(' & ')})` : ''}</Good>
           {Answers({ k: 'guess' })}
         </>) : (holder || !who.includes(m.holder)) && (
-          <button className={allIn ? 'btn btn-primary' : 'btn'} onClick={reveal}>{allIn ? 'Reveal number' : 'Reveal early'}</button>
+          <button className={allIn ? 'btn btn-primary' : 'btn'} onClick={reveal}>Reveal</button>
         )}
         {Again}
       </>); break;
@@ -820,16 +832,16 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       body = (<>
         <div className="gb-turn-pill"><span className="host-dot" style={{ background: hostColor(name(turn), turn) }} />{myTurn ? 'Your turn' : `${name(turn)}’s turn`}</div>
         {endsAt ? <Big>{cat}</Big>
-          : myTurn ? <Secret label="Hidden until timer starts">Press Go to reveal your category!</Secret>
-          : <><span className="muted" style={{ fontSize: 12 }}>PREVIEW (HIDDEN FROM {name(turn).toUpperCase()})</span><Big>{cat}</Big></>}
+          : myTurn ? <Secret label="Hidden">Ready?</Secret>
+          : <Big>{cat}</Big>}
         {endsAt ? <Timer endsAt={endsAt} /> : <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 5000 })}>Go (5s)</button>}
         {canJudge && (
           <Row>
-            <button className="btn btn-primary" onClick={() => set({ [`score.${turn}`]: (score[turn] ?? 0) + 1, k: k + 1, endsAt: null })}>Got all 3 ✓</button>
-            <button className="btn" onClick={() => set({ k: k + 1, endsAt: null })}>Missed ✗</button>
+            <button className="btn btn-primary" onClick={() => set({ [`score.${turn}`]: (score[turn] ?? 0) + 1, k: k + 1, endsAt: null })}>Got 3</button>
+            <button className="btn" onClick={() => set({ k: k + 1, endsAt: null })}>Missed</button>
           </Row>
         )}
-        <span className="muted" style={{ fontSize: 13 }}>{people.map((p) => `${you(p.identity)} ${score[p.identity] ?? 0}`).join(' · ')}</span>
+        <span className="muted" style={{ fontSize: 13 }}>{people.map((p) => `${you(p.identity)} ${score[p.identity] ?? 0}`).join('  ')}</span>
       </>); break;
     }
 
@@ -842,26 +854,23 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       const qCount = cur ? (get<number>(`qc.${cur}`) ?? 0) : 0;
       const allReady = ready.length >= who.length;
       body = !queue ? (<>
-        <Big>Think of a person or a thing</Big>
-        <span className="muted" style={{ fontSize: 13 }}>Type it privately. Others will ask yes or no questions.</span>
-        {Answer({ k: 's', placeholder: 'A person or a thing' })}
+        <Big>Secret person or thing</Big>
+        {Answer({ k: 's', placeholder: 'Person or thing' })}
         <ReadyBar people={people} me={me} isReady={(id) => !!sec[id]} />
         <button className={allReady ? 'btn btn-primary' : 'btn'} disabled={ready.length < 1} onClick={() => set({ queue: ready, turn: 0 })}>
-          {allReady ? 'Start guessing' : `Start early (${ready.length}/${who.length} ready)`}
+          {allReady ? 'Start' : `Start (${ready.length}/${who.length})`}
         </button>
-      </>) : !cur ? (<><Good>Everyone’s been guessed!</Good>{Again}</>) : (<>
-        <span className="muted">{t + 1} of {queue.length}{gone ? ` · ${name(cur)} left` : ''} · Questions asked: <strong>{qCount}</strong></span>
+      </>) : !cur ? (<><Good>Done</Good>{Again}</>) : (<>
+        <span className="muted" style={{ fontSize: 13 }}>{t + 1} / {queue.length}{qCount ? `  Q${qCount}` : ''}</span>
         {cur === me ? (<>
-          <Big>Your turn to be guessed</Big>
-          {!rev && <Secret hideable label="Your secret">{sec[cur]}</Secret>}
-          <span className="muted">Answer yes or no out loud.</span>
-          {!rev && <Row><button className="btn" onClick={() => set({ [`qc.${cur}`]: qCount + 1 })}>+1 Question ({qCount})</button><button className="btn btn-primary" onClick={() => set({ [`rev.${cur}`]: true })}>They got it / Reveal</button></Row>}
+          <Big>Your turn</Big>
+          {!rev && <Secret hideable label="Secret">{sec[cur]}</Secret>}
+          {!rev && <Row><button className="btn" onClick={() => set({ [`qc.${cur}`]: qCount + 1 })}>+1 Q</button><button className="btn btn-primary" onClick={() => set({ [`rev.${cur}`]: true })}>Reveal</button></Row>}
         </>) : (<>
-          <Big>Guess {name(cur)}’s person or thing</Big>
-          {!rev && <span className="muted">Ask yes or no questions out loud.</span>}
-          {!rev && gone && <button className="btn" onClick={() => set({ [`rev.${cur}`]: true })}>Reveal (player left)</button>}
+          <Big>Guess {name(cur)}</Big>
+          {!rev && gone && <button className="btn" onClick={() => set({ [`rev.${cur}`]: true })}>Reveal</button>}
         </>)}
-        {rev && <Good>{name(cur)}’s was: {sec[cur]}{qCount ? ` (${qCount} questions)` : ''}</Good>}
+        {rev && <Good>{sec[cur]}{qCount ? ` (${qCount} Q)` : ''}</Good>}
         {(rev || gone) && <button className="btn btn-primary" onClick={() => set({ turn: t + 1 })}>{t + 1 < queue.length ? `Next: ${name(queue[t + 1])}` : 'Finish'}</button>}
       </>); break;
     }
@@ -872,15 +881,12 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
       const guesses = under('guess.');
       const allIn = guessers.every((p) => guesses[p.identity] !== undefined);
       body = (<>
-        {maker ? (<>
-          <span className="chip">🙈 Your camera is hidden from guessers until reveal</span>
-          <Secret hideable label="Make this sound">{m.sound}</Secret>
-        </>) : <Big>Listen to {name(m.maker)}…</Big>}
-        {endsAt ? <Timer endsAt={endsAt} /> : maker && <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 3000 })}>Go (3 seconds)</button>}
-        {!maker && !revealed && Answer({ k: 'guess', placeholder: 'What was that sound?' })}
+        {maker ? <Secret hideable label="Camera hidden">{m.sound}</Secret> : <Big>Listen to {name(m.maker)}</Big>}
+        {endsAt ? <Timer endsAt={endsAt} /> : maker && <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 3000 })}>Go (3s)</button>}
+        {!maker && !revealed && Answer({ k: 'guess', placeholder: 'What was it?' })}
         {!revealed && guessers.length > 0 && <ReadyBar people={guessers} me={me} isReady={(id) => guesses[id] !== undefined} />}
         {revealed ? <><Good>{m.sound}</Good>{Answers({ k: 'guess' })}</>
-          : (maker || !who.includes(m.maker)) && <button className={allIn ? 'btn btn-primary' : 'btn'} onClick={reveal}>Reveal sound</button>}
+          : (maker || !who.includes(m.maker)) && <button className={allIn ? 'btn btn-primary' : 'btn'} onClick={reveal}>Reveal</button>}
         {Again}
       </>); break;
     }
@@ -888,11 +894,11 @@ export function GameBoard({ store, me, people, isHost, layout, onToggleLayout }:
     case 'tell-me-without': {
       const d = m.describer === me; const endsAt = get<number>('endsAt');
       body = (<>
-        <div className="gb-turn-pill">Twist: <strong>{m.twist}</strong></div>
-        {d ? <Secret hideable label="Describe without breaking the twist">{m.word}</Secret> : <Big>{name(m.describer)} is describing</Big>}
-        {endsAt ? <Timer endsAt={endsAt} /> : (d || amHost) && <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 60000 })}>Start 60s clock</button>}
+        <div className="gb-turn-pill">{m.twist}</div>
+        {d ? <Secret hideable label="Describe">{m.word}</Secret> : <Big>{name(m.describer)} is describing</Big>}
+        {endsAt ? <Timer endsAt={endsAt} /> : (d || amHost) && <button className="btn btn-primary" onClick={() => set({ endsAt: Date.now() + 60000 })}>Start 60s</button>}
         {revealed ? <Good>{m.word}</Good>
-          : (d || !who.includes(m.describer)) && <button className="btn btn-primary" onClick={reveal}>They got it / Reveal</button>}
+          : (d || !who.includes(m.describer)) && <button className="btn btn-primary" onClick={reveal}>Reveal</button>}
         {Again}
       </>); break;
     }
@@ -969,7 +975,7 @@ function AnswerBox({ cur, placeholder, numeric, onLock }: { cur?: string; placeh
 
 /* ---------------- Family Feud (G25) ---------------- */
 
-const feudHost = (m: M, who: string[]): string | null => (m.host && who.length >= 3 && who.includes(m.host) ? m.host : null);
+const feudHost = (m: M, who: string[]): string | null => resolveMod(m, who);
 function feudState(s: SharedStore, P: string, m: M, who: string[]) {
   const host = feudHost(m, who); const players = who.filter((id) => id !== host);
   const sv = m.survey as Survey;
@@ -1005,8 +1011,7 @@ function FamilyFeud({ store, P, m, me, people, name, setM }: {
   const winners = feudWinners(f); const top = Math.max(0, ...f.players.map(f.score));
   return (<>
     <Big>{sv.q}</Big>
-    {who.length >= 3 && untouched && <ModPicker people={people} modId={f.host ?? who[0]} me={me} onPick={(id) => setM({ host: id })} />}
-    {f.host && <span className="muted" style={{ fontSize: 13 }}>{amHost ? 'You are hosting' : `${name(f.host)} is hosting`}</span>}
+    {who.length >= 2 && untouched && <ModPicker people={people} modId={f.host} me={me} allowNone onPick={(id) => setM({ mod: id })} />}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, width: '100%', maxWidth: 580, padding: 12, borderRadius: 16, background: 'linear-gradient(180deg, #0D327E, #081E52)', border: '2px solid #F2C14E', boxShadow: '0 12px 32px rgba(8,30,82,.5)' }}>
       {sv.answers.map((x, i) => { const by = f.rev[String(i)]; const shown = !!by || f.over; const canFlip = amHost && !by && !f.over;
         return (
@@ -1027,17 +1032,17 @@ function FamilyFeud({ store, P, m, me, people, name, setM }: {
       : <div className="gb-turn-pill"><span className="host-dot" style={{ background: hostColor(name(f.turn), f.turn) }} />{name(f.turn)}’s turn</div>)}
     {!f.over && (amHost ? (
       <Row>
-        {f.turn && <button className="btn" onClick={() => miss(f.turn!, '(said out loud)')}>✗ Strike {name(f.turn)}</button>}
-        <button className="btn" onClick={() => set({ t: f.t + 1 })}>Switch player</button>
-        <button className="btn" onClick={() => set({ end: true })}>Reveal board</button>
+        {f.turn && <button className="btn" onClick={() => miss(f.turn!, '(spoken)')}>Strike</button>}
+        {f.players.length > 1 && <button className="btn" onClick={() => set({ t: f.t + 1 })}>Switch</button>}
+        <button className="btn" onClick={() => set({ end: true })}>Reveal</button>
       </Row>
     ) : !f.host && (
       <Row>
         {f.last && f.last.hit < 0 && f.strikes(f.last.by) > 0 && (
-          <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 30 }} onClick={() => set({ [`x.${f.last!.by}`]: Math.max(0, f.strikes(f.last!.by) - 1), last: null })}>Undo last strike</button>
+          <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 30 }} onClick={() => set({ [`x.${f.last!.by}`]: Math.max(0, f.strikes(f.last!.by) - 1), last: null })}>Undo strike</button>
         )}
-        <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 30 }} onClick={() => set({ t: f.t + 1 })}>Switch turn</button>
-        <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 30 }} onClick={() => set({ end: true })}>Show full board</button>
+        <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 30 }} onClick={() => set({ t: f.t + 1 })}>Switch</button>
+        <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 30 }} onClick={() => set({ end: true })}>Reveal</button>
       </Row>
     ))}
     <div className="gb-ready">
@@ -1110,7 +1115,7 @@ function FifthGrader({ store, P, m, me, people, name, amHost }: { store: SharedS
 
   if (!q) {
     return (<>
-      {f.done ? <Big>Final scores</Big> : <Big>{f.picker === me ? 'Pick a question' : `${name(f.picker)} is picking a question`}</Big>}
+      {f.done ? <Big>Final scores</Big> : <Big>{f.picker === me ? 'Pick a grade' : `${name(f.picker)} is picking`}</Big>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, width: '100%', maxWidth: 540 }}>
         {f.board.map((b, i) => { const used = f.revealed(i); const canPick = !used && (f.picker === me || people.length === 1);
           return (
@@ -1134,9 +1139,8 @@ function FifthGrader({ store, P, m, me, people, name, amHost }: { store: SharedS
           </form>}
       {peek && peek.i === cur && answers[peek.of] !== undefined && <Secret label="Your Peek">{name(peek.of)} wrote: “{answers[peek.of]}”</Secret>}
       {mine === undefined && people.length > 1 && (<Row>
-        {!peek && lockedOthers.map((p) => <button key={'p' + p.identity} className="btn" onClick={() => set({ [`peek.${me}`]: { i: cur, of: p.identity } })}>👀 Peek at {p.name}</button>)}
+        {!peek && lockedOthers.map((p) => <button key={'p' + p.identity} className="btn" onClick={() => set({ [`peek.${me}`]: { i: cur, of: p.identity } })}>👀 Peek {p.name}</button>)}
         {copied == null && lockedOthers.map((p) => <button key={'c' + p.identity} className="btn" onClick={() => set({ [`copy.${me}`]: { i: cur, of: p.identity }, [`ans.${cur}.${me}`]: answers[p.identity] })}>📋 Copy {p.name}</button>)}
-        {(!peek || copied == null) && !lockedOthers.length && <span className="muted" style={{ fontSize: 13 }}>Peek & Copy unlock once someone locks in</span>}
       </Row>)}
       <ReadyBar people={people} me={me} isReady={(id) => answers[id] !== undefined} />
       {allIn ? <button className="btn btn-primary" onClick={() => set({ [`rev.${cur}`]: true })}>Reveal answer</button>
@@ -1155,9 +1159,9 @@ function FifthGrader({ store, P, m, me, people, name, amHost }: { store: SharedS
           <span style={{ color: ok ? 'var(--good)' : 'var(--rec)', fontWeight: 700 }}>{ok ? `✓ +${q.grade}` : '✗'}</span>
         </button>); })}
     </div>
-    <span className="muted" style={{ fontSize: 12 }}>Auto-graded wrong? Tap any row to flip it.</span>
+    <span className="muted" style={{ fontSize: 12 }}>Tap a row to flip</span>
     {scores}
-    <button className="btn btn-primary" onClick={() => set({ cur: null })}>Back to the board</button>
+    <button className="btn btn-primary" onClick={() => set({ cur: null })}>Board</button>
   </>);
 }
 
@@ -1165,8 +1169,7 @@ function FifthGrader({ store, P, m, me, people, name, amHost }: { store: SharedS
 
 const BUDGET = 20, SLOTS = 5;
 type Won = { by: string; price: number };
-/** With 3+ people the host moderates and doesn't bid. With 2, BOTH bid and items are drawn randomly so neither peeks! */
-const auctionMod = (m: M, who: string[]): string | null => (m.host && who.length >= 3 && who.includes(m.host) ? m.host : null);
+const auctionMod = (m: M, who: string[]): string | null => resolveMod(m, who);
 const auctionBidders = (m: M, who: string[]) => { const mod = auctionMod(m, who); return who.filter((id) => id !== mod); };
 
 function auctionState(s: SharedStore, P: string, m: M, who: string[]) {
@@ -1264,74 +1267,68 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
 
   return (<>
     <Big>{m.cat}</Big>
-    {everyone.length >= 3 && untouched && <ModPicker people={people} modId={mod ?? everyone[0]} me={me} onPick={(id) => setM({ host: id })} />}
-    <span className="muted" style={{ fontSize: 13 }}>{amMod ? 'You are hosting' : full ? 'Build complete' : `$${a.left(me)} left, ${a.count(me)}/${SLOTS} slots`}</span>
-    {amHost && !a.done && cur == null && (
+    {everyone.length >= 2 && untouched && <ModPicker people={people} modId={mod} me={me} allowNone onPick={(id) => setM({ mod: id })} />}
+    {!amMod && !full && <span className="muted" style={{ fontSize: 13 }}>${a.left(me)} left ({a.count(me)}/{SLOTS})</span>}
+    {(amMod || (!mod && amHost)) && !a.done && cur == null && who.length > 1 && (
       <label className="gb-check">
         <input type="checkbox" checked={!!m.blind} onChange={(e) => setM({ blind: e.target.checked })} />
-        <span>Blind auction <span className="muted">(one secret bid each, highest wins)</span></span>
+        <span>Blind bids</span>
       </label>)}
 
-    {amHost && untouched && (
+    {(amMod || (!mod && amHost)) && untouched && (
       <div className="gb-subcard" style={{ width: '100%' }}>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>Pick a build theme</span>
         <Row>{C.DRAFT_POOLS.map((p) => <button key={p.cat} className="gb-chip-btn" aria-pressed={m.cat === p.cat}
           onClick={() => { setCustom(null); setM({ cat: p.cat, pool: C.shuffle(p.items).slice(0, Math.max(13, SLOTS * who.length + 3)) }); }}>{p.cat}</button>)}
-          <button className="gb-chip-btn" onClick={() => setCustom(custom ? null : { cat: 'Build a ', items: '' })}>+ Your own…</button></Row>
+          <button className="gb-chip-btn" onClick={() => setCustom(custom ? null : { cat: 'Build a ', items: '' })}>Custom</button></Row>
         {custom && (
           <form onSubmit={(e) => { e.preventDefault(); const items = custom.items.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
-            if (!custom.cat.trim() || items.length < SLOTS) { setErr(`Give it a name and at least ${SLOTS} items`); return; }
+            if (!custom.cat.trim() || items.length < SLOTS) { setErr(`Need a name and ${SLOTS}+ items`); return; }
             setErr(''); setM({ cat: custom.cat.trim(), pool: C.shuffle(items) }); setCustom(null); }}
             style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center', width: '100%', maxWidth: 500 }}>
-            <input className="input" placeholder="Build a…" value={custom.cat} onChange={(e) => setCustom({ ...custom, cat: e.target.value })} style={{ width: '100%' }} />
-            <button type="button" className="btn" disabled={busy} onClick={gen}>{busy ? 'Generating…' : custom.items.trim() ? '✨ Regenerate' : '✨ Generate items'}</button>
-            <textarea className="input" placeholder="Items separated by commas" value={custom.items} onChange={(e) => setCustom({ ...custom, items: e.target.value })} rows={3} style={{ width: '100%', padding: '8px 12px' }} />
-            <button className="btn btn-primary">Use this theme</button>
+            <input className="input" placeholder="Theme" value={custom.cat} onChange={(e) => setCustom({ ...custom, cat: e.target.value })} style={{ width: '100%' }} />
+            <button type="button" className="btn" disabled={busy} onClick={gen}>{busy ? 'Generating…' : 'Generate'}</button>
+            <textarea className="input" placeholder="Items, comma separated" value={custom.items} onChange={(e) => setCustom({ ...custom, items: e.target.value })} rows={3} style={{ width: '100%', padding: '8px 12px' }} />
+            <button className="btn btn-primary">Use</button>
           </form>)}
         {err && cur == null && <span style={{ color: 'var(--rec)', fontSize: 13 }}>{err}</span>}
       </div>)}
 
-    {a.last && cur == null && <Good>{name(a.last.by)} won {a.last.item} for ${a.last.price}{a.last.bids ? ` · bids: ${Object.entries(a.last.bids).map(([id, v]) => `${name(id)} $${v}`).join(', ')}` : ''}</Good>}
+    {a.last && cur == null && <Good>{name(a.last.by)}: {a.last.item} (${a.last.price})</Good>}
 
-    {/* 3P: moderator picks from pool. 2P: random blind draw so neither bidder peeks at future items! */}
+    {/* Moderator picks from pool; All-play draws randomly so neither peeks */}
     {!a.done && cur == null && (mod
       ? (amMod
-        ? <><span className="muted" style={{ fontSize: 13 }}>Pick the next item to auction (only you see this pool)</span>
-            <Row>{(m.pool as string[]).map((it, i) => !a.won[String(i)] && !a.skipped[String(i)] && <button key={i} className="btn" style={{ minHeight: 36, fontSize: 13 }} onClick={() => putUp(i)}>{it}</button>)}</Row></>
-        : <div className="gb-turn-pill">{name(mod)} is picking the next item…</div>)
-      : (<>
-          <span className="muted" style={{ fontSize: 13 }}>2-player fair draw · {a.remaining.length} mystery items left in the deck</span>
-          <button className="btn btn-primary" onClick={drawRandom}>Draw next mystery item</button>
-        </>))}
+        ? <Row>{(m.pool as string[]).map((it, i) => !a.won[String(i)] && !a.skipped[String(i)] && <button key={i} className="btn" style={{ minHeight: 34, fontSize: 13 }} onClick={() => putUp(i)}>{it}</button>)}</Row>
+        : <span className="muted" style={{ fontSize: 13 }}>{name(mod)} is picking…</span>)
+      : <button className="btn btn-primary" onClick={drawRandom}>Draw item ({a.remaining.length} left)</button>)}
 
     {!a.done && cur != null && (<>
-      <Secret label="Up for auction">{item}</Secret>
+      <Secret label="Item">{item}</Secret>
       {!m.blind ? (<>
-        <div className="gb-turn-pill">{a.top ? `${name(a.top[0])} leads at $${a.top[1]}` : 'Bid out loud or type a bid'}</div>
-        {Object.keys(a.live).length > 0 && <span className="muted" style={{ fontSize: 13 }}>{Object.entries(a.live).sort((x, y) => y[1] - x[1]).map(([id, v]) => `${name(id)} $${v}`).join(' · ')}</span>}
+        {a.top && <div className="gb-turn-pill">{name(a.top[0])} ${a.top[1]}</div>}
         {!full && (
           <form onSubmit={(e) => { e.preventDefault(); const n = check(amt, (a.top?.[1] ?? 0) + 1); if (n !== null) { set({ [`bid.${cur}.${me}`]: n }); setAmt(''); } }} style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-            <input className="input" inputMode="numeric" placeholder={`$ up to ${max}`} value={amt} onChange={(e) => { setAmt(e.target.value); setErr(''); }} style={{ width: 130, textAlign: 'center' }} />
+            <input className="input" inputMode="numeric" placeholder={`Max $${max}`} value={amt} onChange={(e) => { setAmt(e.target.value); setErr(''); }} style={{ width: 120, textAlign: 'center' }} />
             <button className="btn btn-primary">Bid</button>
           </form>)}
         {SellBox}
       </>) : (<>
-        {tie && tie.item === item && <div className="gb-alert">Tie at ${tie.price} ({tie.ids.map(name).join(' & ')}). Bid again.</div>}
+        {tie && tie.item === item && <div className="gb-alert">Tie at ${tie.price}. Bid again.</div>}
         {!full && (a.sealed[me] !== undefined
-          ? <span className="chip" style={{ color: 'var(--good)' }}>✓ Your sealed bid: <strong style={{ color: 'var(--text)' }}>${a.sealed[me]}</strong></span>
+          ? <span className="chip" style={{ color: 'var(--good)' }}>Locked ${a.sealed[me]}</span>
           : <form onSubmit={(e) => { e.preventDefault(); const n = check(amt); if (n !== null) { set({ [`sb.${cur}.${me}`]: n }); setAmt(''); } }} style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-              <input className="input" inputMode="numeric" placeholder={`$ up to ${max}`} value={amt} onChange={(e) => { setAmt(e.target.value); setErr(''); }} style={{ width: 130, textAlign: 'center' }} />
-              <button className="btn btn-primary">Lock sealed bid</button>
+              <input className="input" inputMode="numeric" placeholder={`Max $${max}`} value={amt} onChange={(e) => { setAmt(e.target.value); setErr(''); }} style={{ width: 120, textAlign: 'center' }} />
+              <button className="btn btn-primary">Lock</button>
             </form>)}
         <ReadyBar people={people.filter((p) => a.bidders.includes(p.identity))} me={me} isReady={(id) => a.sealed[id] !== undefined} />
-        {(amHost || allSealed) && <button className={allSealed ? 'btn btn-primary' : 'btn'} disabled={sealedIn === 0} onClick={revealBlind}>{allSealed ? 'Reveal sealed bids' : `Reveal early (${sealedIn}/${a.bidders.length})`}</button>}
+        {(amHost || amMod || allSealed) && <button className={allSealed ? 'btn btn-primary' : 'btn'} disabled={sealedIn === 0} onClick={revealBlind}>Reveal</button>}
         {amMod && SellBox}
       </>)}
       {err && <span style={{ color: 'var(--rec)', fontSize: 13 }}>{err}</span>}
       {seller && (
         <Row>
           {mod ? <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ cur: null, tie: null })}>Put back</button>
-            : <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ [`skip.${cur}`]: true, cur: null, tie: null })}>Nobody wants it (skip)</button>}
+            : <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ [`skip.${cur}`]: true, cur: null, tie: null })}>Skip</button>}
         </Row>
       )}
     </>)}
@@ -1358,7 +1355,7 @@ function Auction({ store, P, m, me, people, name, amHost, setM }: {
 
 /* ---------------- $15 (G28) ---------------- */
 
-const f15Mod = (m: M, who: string[]): string | null => (m.host && who.length >= 3 && who.includes(m.host) ? m.host : null);
+const f15Mod = (m: M, who: string[]): string | null => resolveMod(m, who);
 function f15State(s: SharedStore, P: string, m: M, who: string[]) {
   const mod = f15Mod(m, who); const players = who.filter((id) => id !== mod);
   const g = m.g15 as Goal15;
@@ -1424,13 +1421,11 @@ function Fifteen({ store, P, m, me, people, name, setM, again, nextHost }: {
 
   return (<>
     <Big>${BUDGET15} to {f.g.goal.charAt(0).toLowerCase() + f.g.goal.slice(1)}</Big>
-    {who.length >= 3 && nothingPicked && <ModPicker people={people} modId={f.mod ?? who[0]} me={me} onPick={(id) => setM({ host: id })} />}
-    {f.mod && <span className="muted" style={{ fontSize: 13 }}>{amMod ? 'You are hosting' : `${name(f.mod)} is hosting`}</span>}
+    {who.length >= 2 && nothingPicked && <ModPicker people={people} modId={f.mod} me={me} allowNone onPick={(id) => setM({ mod: id })} />}
     {runs && nothingPicked && (
       <div className="gb-subcard" style={{ width: '100%' }}>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>Pick a goal</span>
         <Row>{GOALS15.map((g) => <button key={g.goal} className="gb-chip-btn" aria-pressed={f.g.goal === g.goal} onClick={() => { setOwn(null); setM({ g15: g }); }}>{g.goal}</button>)}
-          <button className="gb-chip-btn" onClick={() => { setErr(''); setOwn(own ? null : blank()); }}>+ Your own…</button></Row>
+          <button className="gb-chip-btn" onClick={() => { setErr(''); setOwn(own ? null : blank()); }}>Custom</button></Row>
         {own && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', width: '100%' }}>
             <div style={{ display: 'flex', gap: 8, width: '100%', maxWidth: 620, flexWrap: 'wrap' }}>
@@ -1455,16 +1450,15 @@ function Fifteen({ store, P, m, me, people, name, setM, again, nextHost }: {
       </div>)}
 
     {!f.done && f.players.includes(me) && (
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
-        <span className="chip">Category {f.cat + 1} of {f.g.cats.length}: <strong style={{ color: 'var(--text)' }}>{f.g.cats[f.cat].name}</strong></span>
-        <span className="chip" style={{ color: BUDGET15 - f.spent(me) < 0 ? 'var(--rec)' : 'var(--good)', fontWeight: 700 }}>Budget left: ${BUDGET15 - f.spent(me)}</span>
-      </div>)}
+      <span className="muted" style={{ fontSize: 13 }}>
+        {f.g.cats[f.cat].name} ({f.cat + 1}/{f.g.cats.length}) · <strong style={{ color: BUDGET15 - f.spent(me) < 0 ? 'var(--rec)' : 'var(--good)' }}>${BUDGET15 - f.spent(me)} left</strong>
+      </span>
+    )}
     {!f.done && f.turn && (
       <div className="gb-turn-pill">
         <span className="host-dot" style={{ background: hostColor(name(f.turn), f.turn) }} />
         {myTurn ? 'Your pick' : `${name(f.turn)}’s pick`}
-        {amMod ? ` (${f.g.cats[f.cat].name}, $${BUDGET15 - f.spent(f.turn)} left)` : ''}
-        {stuck ? ' · over budget, cheapest only' : ''}
+        {amMod ? ` ($${BUDGET15 - f.spent(f.turn)} left)` : ''}
       </div>
     )}
 
@@ -1514,11 +1508,10 @@ function Fifteen({ store, P, m, me, people, name, setM, again, nextHost }: {
     {runs && !f.done && f.turn && f.players.length > 1 && <button className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => set({ [`skip.${f.cat}`]: f.t + 1 })}>Skip turn</button>}
     {f.done && (<>
       {f.players.length > 1 ? (<>
-        <span>Who pulled it off?</span>
         <Vote people={people.filter((p) => f.players.includes(p.identity))} mine={votes[me]} onVote={(id) => set({ [`vote.${me}`]: id })} />
-        <span className="muted" style={{ fontSize: 13 }}>{Object.keys(tally).length ? f.players.map((id) => `${you(id)} ${tally[id] ?? 0}`).join(' · ') : 'Everyone votes on the best build'}</span>
+        {Object.keys(tally).length > 0 && <span className="muted" style={{ fontSize: 13 }}>{f.players.map((id) => `${you(id)} ${tally[id] ?? 0}`).join(', ')}</span>}
       </>) : <Good>Spent ${f.spent(f.players[0])}</Good>}
-      {runs && <Row><button className="btn btn-primary" onClick={() => again()}>New goal</button>{who.length >= 3 && <button className="btn" onClick={() => again(nextHost())}>Swap moderator</button>}</Row>}
+      {runs && <Row><button className="btn btn-primary" onClick={() => again()}>New goal</button>{f.mod && <button className="btn" onClick={() => again(nextHost())}>Swap host</button>}</Row>}
     </>)}
   </>);
 }
@@ -1637,12 +1630,12 @@ function ModFastMoney({ store, P, m, me, people, name, setM, again, nextHost }: 
     const mine = cur === me; const waiting = pl.indexOf(me) > turn;
     if (waiting) {
       return (<>
-        {untouched && <ModPicker people={people} modId={m.host} me={me} onPick={(id) => setM({ host: id })} />}
+        {untouched && <ModPicker people={people} modId={m.host} me={me} onPick={(id) => id && setM({ host: id })} />}
         <BoothCard activeName={name(cur)} nextLabel={`Player ${pl.indexOf(me) + 1} of ${pl.length}`} />
       </>);
     }
     return (<>
-      {untouched && <ModPicker people={people} modId={m.host} me={me} onPick={(id) => setM({ host: id })} />}
+      {untouched && <ModPicker people={people} modId={m.host} me={me} onPick={(id) => id && setM({ host: id })} />}
       {waitingPlayers.length > 0 && <span className="muted" style={{ fontSize: 12 }}>🔇 {waitingPlayers.map(name).join(', ')} soundproofed</span>}
       <Big>{mine ? 'Your turn' : `${name(cur)} is answering`}</Big>
       {endsAt && !done ? <Timer endsAt={endsAt} /> : !done && <span className="muted" style={{ fontSize: 13 }}>{secs} seconds</span>}
@@ -1653,7 +1646,7 @@ function ModFastMoney({ store, P, m, me, people, name, setM, again, nextHost }: 
 
   const prev = pl.slice(0, turn).map((id) => ({ id, a: fmmAnswer(store, P, id, qi) })).filter((x) => x.a);
   return (<>
-    {untouched && <ModPicker people={people} modId={m.host} me={me} onPick={(id) => setM({ host: id })} />}
+    {untouched && <ModPicker people={people} modId={m.host} me={me} onPick={(id) => id && setM({ host: id })} />}
     <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', fontSize: 13 }} className="muted">
       <span><strong style={{ color: 'var(--text)' }}>{you(cur)}</strong> {pl.length > 1 ? `(${turn + 1}/${pl.length})` : ''}</span>
       {dots}
@@ -1868,7 +1861,7 @@ function RoundWinner({ store, round, people, suggested }: { store: SharedStore; 
   if (!open) return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center', fontSize: 13 }}>
       {names.length ? <span className="chip" style={{ color: 'var(--warn)', borderColor: 'rgba(251,191,36,.35)' }}>🏆 {names.join(' & ')} +1</span> : null}
-      <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: 12 }} onClick={() => setOpen(true)}>{names.length ? 'Change winner' : '+1 winner'}</button>
+      <button className="btn btn-ghost" style={{ minHeight: 28, fontSize: 12 }} onClick={() => setOpen(true)}>{names.length ? 'Edit' : '+1'}</button>
     </div>);
   return (
     <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', fontSize: 13 }}>

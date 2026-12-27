@@ -79,8 +79,8 @@ export default function Library() {
         <h1 style={{ fontSize: 32 }}>Library</h1>
         {usage && (<div className="panel" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-            <span className="muted">Cloud storage</span>
-            <strong>{mb(usage.used)} of {mb(usage.limit)} used</strong>
+            <span className="muted">Storage</span>
+            <strong>{mb(usage.used)} / {mb(usage.limit)}</strong>
           </div>
           <div style={{ height: 7, borderRadius: 4, background: 'var(--panel-2)', overflow: 'hidden' }}>
             <div style={{ height: 7, borderRadius: 4, width: `${Math.min(100, (usage.used / usage.limit) * 100)}%`, background: usage.used / usage.limit > 0.85 ? 'var(--rec)' : 'var(--accent)' }} />
@@ -105,15 +105,15 @@ export default function Library() {
                 <span className="muted" style={{ fontSize: 13 }}>{new Date(s.meta?.startedAt ?? s.last).toLocaleString()}{s.meta?.durationMs ? ` · ${Math.round(s.meta.durationMs / 60000)} min` : ''} · {tracks.length} tracks</span>
                 <span style={{ flex: 1 }} />
                 {(() => { const k = `all/${s.id}`; const b = busy[k]; const idle = !b || b.startsWith('Failed') || b.startsWith('Saved');
-                  return <button className="btn btn-primary" style={{ minHeight: 38 }} disabled={!idle || !s.tracks.length} title="Pick a folder; every file of this episode is saved into it" onClick={() => downloadAll(s).catch(fail(k))}>{b ?? `Download all · ${mb(totalBytes)}`}</button>; })()}
+                  return <button className="btn btn-primary" style={{ minHeight: 38 }} disabled={!idle || !s.tracks.length} onClick={() => downloadAll(s).catch(fail(k))}>{b ?? `Download all (${mb(totalBytes)})`}</button>; })()}
                 {confirmDel === s.id
-                  ? <><span style={{ fontSize: 13, color: 'var(--warn)' }}>Delete for everyone?</span><button className="btn btn-rec" style={{ borderRadius: 10, minHeight: 36 }} onClick={() => remove(s.id)}>Delete</button><button className="btn" style={{ minHeight: 36 }} onClick={() => setConfirmDel(null)}>Keep</button></>
+                  ? <><span style={{ fontSize: 13, color: 'var(--warn)' }}>Delete?</span><button className="btn btn-rec" style={{ borderRadius: 10, minHeight: 36 }} onClick={() => remove(s.id)}>Delete</button><button className="btn" style={{ minHeight: 36 }} onClick={() => setConfirmDel(null)}>Cancel</button></>
                   : <button className="btn btn-danger-ghost" style={{ minHeight: 38 }} disabled={!!busy[s.id]} onClick={() => setConfirmDel(s.id)}>{busy[s.id] ?? 'Delete'}</button>}
               </div>
               {isOpen && (<>
                 {(s.meta?.markers?.length || s.meta?.events?.length) ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-                    <span style={{ flex: 1, fontSize: 14 }}><strong>Markers and events</strong> <span className="muted">· {s.meta?.markers?.length ?? 0} markers, {s.meta?.events?.length ?? 0} events</span></span>
+                    <span style={{ flex: 1, fontSize: 14 }}><strong>Markers</strong> <span className="muted">{s.meta?.markers?.length ?? 0} marks, {s.meta?.events?.length ?? 0} events</span></span>
                     <button className="btn" style={{ minHeight: 34, fontSize: 13 }} onClick={() => exportMarks(s, 'csv')}>CSV</button>
                     <button className="btn" style={{ minHeight: 34, fontSize: 13 }} onClick={() => exportMarks(s, 'json')}>JSON</button>
                   </div>) : null}

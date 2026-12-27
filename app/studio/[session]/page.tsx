@@ -394,35 +394,30 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
             {REACTIONS.map((r) => <button key={r} className="btn btn-ghost" style={{ fontSize: 26, minHeight: 46, padding: '0 10px' }} onClick={() => { emit({ type: 'react', emoji: r }); setMenu(null); }}>{r}</button>)}
           </div>)}
         {menu === 'sfx' && (
-          <div className="popover" style={{ left: 0, width: 320, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="section-title">Soundboard</span>
-              <span className="muted" style={{ fontSize: 11 }}>Keys 1–9</span>
-            </div>
+          <div className="popover" style={{ left: 0, width: 300, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
               {SOUNDS.map((snd, i) => (
-                <button key={snd.id} className="btn btn-wrap" style={{ minHeight: 54, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 8, gap: 2 }} onClick={() => playSfx(i)}>
-                  <span style={{ color: 'var(--accent-text)', fontWeight: 800, fontSize: 11 }}>{i + 1}</span>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>{snd.name}</span>
+                <button key={snd.id} className="btn btn-wrap" style={{ minHeight: 50, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 8, gap: 2 }} onClick={() => playSfx(i)}>
+                  <span style={{ color: 'var(--muted)', fontWeight: 700, fontSize: 10 }}>{i + 1}</span>
+                  <span style={{ fontSize: 12, fontWeight: 500 }}>{snd.name}</span>
                 </button>
               ))}
               {customSound && (
-                <button className="btn btn-wrap" style={{ minHeight: 54, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 8, gap: 2 }} onClick={() => playSfx(8)}>
-                  <span style={{ color: 'var(--accent-text)', fontWeight: 800, fontSize: 11 }}>9</span>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>{customSound.name}</span>
+                <button className="btn btn-wrap" style={{ minHeight: 50, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 8, gap: 2 }} onClick={() => playSfx(8)}>
+                  <span style={{ color: 'var(--muted)', fontWeight: 700, fontSize: 10 }}>9</span>
+                  <span style={{ fontSize: 12, fontWeight: 500 }}>{customSound.name}</span>
                 </button>
               )}
             </div>
           </div>)}
         {menu === 'overlay' && (
-          <form onSubmit={addOverlay} className="popover" style={{ left: 0, width: 340, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span className="section-title">Face Overlay</span>
-            <input className="input" autoFocus placeholder={`e.g. Crown on ${people.find((p) => !p.isLocal)?.name ?? 'my'} head`} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
-            <button className="btn btn-primary">Add overlay</button>
+          <form onSubmit={addOverlay} className="popover" style={{ left: 0, width: 320, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <input className="input" autoFocus placeholder="e.g. Crown on my head" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+            <button className="btn btn-primary">Add</button>
             {Object.entries(overlays).map(([id, o]) => (
-              <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
-                <span style={{ fontSize: 22 }}>{o.emoji}</span><span style={{ flex: 1 }} className="muted">{people.find((p) => p.identity === id)?.name ?? ''}</span>
-                <button type="button" className="btn" style={{ minHeight: 30, fontSize: 12 }} onClick={() => store.set(`ov.${id}`, null)}>Remove</button>
+              <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                <span style={{ fontSize: 20 }}>{o.emoji}</span><span style={{ flex: 1 }} className="muted">{people.find((p) => p.identity === id)?.name ?? ''}</span>
+                <button type="button" className="btn btn-ghost" style={{ minHeight: 28, fontSize: 12 }} onClick={() => store.set(`ov.${id}`, null)}>Remove</button>
               </div>))}
           </form>)}
       </div>
@@ -470,7 +465,7 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
         <Link href="/" className="brand" aria-label="Home"><span className="brand-mark">3</span></Link>
         <TitleField value={title} onChange={(t) => store.set('title', t)} />
         {recording && <span className="chip chip-rec"><span className={rec.state === 'rec' ? 'dot dot-live' : 'dot'} />{rec.state === 'paused' ? 'Paused' : 'REC'}{upl.pending > 6 ? ` ${upl.pending}` : ''}</span>}
-        {testMode && <span className="chip" title="Test mode">Test {testSeats}P</span>}
+        {testMode && <span className="chip">Test</span>}
         {rec.state === 'idle' && upl.pending > 0 && <span className="chip chip-warn">Uploading {upl.pending}</span>}
         {recError && <span className="chip chip-warn" style={{ color: 'var(--rec)' }}>{recError}</span>}
         {setError && <span className="chip chip-warn">{setError}</span>}
@@ -582,16 +577,15 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
 
             {tab === 'setup' && (<>
               <h3 className="section-title">People</h3>
-              <span className="muted" style={{ fontSize: 13 }}>{count} {count === 1 ? 'person' : 'people'} in the room{live.status === 'not-configured' ? ' · local mode' : ''}</span>
               {people.map((p) => { const st = statuses[p.identity]; const warn = st && (st.err || (st.freeGb !== null && st.freeGb < 5) || st.up > 10 || p.quality === 'poor' || p.quality === 'lost'); return (
-                <div key={p.identity} style={{ padding: 10, borderRadius: 12, background: 'var(--panel-2)', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 13 }}>
+                <div key={p.identity} style={{ padding: 10, borderRadius: 12, background: 'var(--panel-2)', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 13 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className="host-dot" style={{ background: warn ? 'var(--warn)' : hostColor(p.name, p.identity) }} />
-                    <strong style={{ flex: 1 }}>{p.isLocal ? `${p.name} (you)` : p.name}</strong>
-                    {!p.isLocal && <button className="btn" style={{ minHeight: 28, fontSize: 12, padding: '0 10px' }} onClick={() => { store.set(`fix.${p.identity}`, null); emit({ type: 'fix', to: p.identity, symptom: 'general' }); }}>Fix</button>}
+                    <strong style={{ flex: 1 }}>{p.isLocal ? p.name : p.name}</strong>
+                    {!p.isLocal && <button className="btn btn-ghost" style={{ minHeight: 26, fontSize: 12, padding: '0 8px' }} onClick={() => { store.set(`fix.${p.identity}`, null); emit({ type: 'fix', to: p.identity, symptom: 'general' }); }}>Fix</button>}
                   </div>
-                  {st ? <span className="muted" style={{ fontSize: 12 }}>{[p.quality && !['unknown', ''].includes(p.quality) ? `${p.quality[0].toUpperCase()}${p.quality.slice(1)} signal` : null, st.up ? `Uploading ${st.up}` : st.done ? 'All uploaded' : null, st.freeGb !== null ? `${st.freeGb} GB free` : null, `Noise ${st.ns}`, st.err].filter(Boolean).join(' · ')}</span> : <span className="muted" style={{ fontSize: 12 }}>Connecting…</span>}
-                  {fixes[p.identity] && !p.isLocal && <span style={{ fontSize: 12, color: fixes[p.identity].every((f) => f.ok) ? 'var(--good)' : 'var(--warn)' }}>{fixes[p.identity].map((f) => f.note ? `${f.label}: ${f.note}` : `${f.label} ok`).join(' · ')}</span>}
+                  {st && <span className="muted" style={{ fontSize: 12 }}>{[st.up ? `Uploading ${st.up}` : null, st.freeGb !== null ? `${st.freeGb} GB free` : null, st.err].filter(Boolean).join(', ') || 'Connected'}</span>}
+                  {fixes[p.identity] && !p.isLocal && <span style={{ fontSize: 12, color: fixes[p.identity].every((f) => f.ok) ? 'var(--good)' : 'var(--warn)' }}>{fixes[p.identity].map((f) => f.note ? `${f.label}: ${f.note}` : `${f.label} ok`).join(', ')}</span>}
                 </div>); })}
               <div style={{ display: 'flex', gap: 8 }}>
                 <input className="input" readOnly value={invite} aria-label="Invite link" style={{ flex: 1, minWidth: 0, minHeight: 40, fontSize: 13 }} />
@@ -600,61 +594,57 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
 
               <h3 className="section-title" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 4 }}>Plan</h3>
               {agenda && <div className="muted" style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ flex: 1 }}>Agenda from {new Date(agenda.receivedAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · {agenda.items.length} items</span>
-                <button className="btn" style={{ minHeight: 28, fontSize: 12 }} onClick={applyAgenda}>Use it</button>
+                <span style={{ flex: 1 }}>Agenda ({agenda.items.length})</span>
+                <button className="btn" style={{ minHeight: 28, fontSize: 12 }} onClick={applyAgenda}>Use</button>
               </div>}
-              <div style={{ fontSize: 13 }}><span style={{ color: 'var(--accent-text)', fontWeight: 600 }}>Now</span> {plan.find((p) => p.id === nowId)?.title ?? 'None'}</div>
               <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                 {plan.map((p, i) => (
                   <li key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderTop: '1px solid var(--line)' }}>
                     <input type="checkbox" aria-label="Done" checked={p.done} onChange={() => setPlan(plan.map((x) => x.id === p.id ? { ...x, done: !x.done } : x))} />
                     <PlanTitle value={p.title} done={p.done} now={p.id === nowId} onChange={(t) => setPlan(plan.map((x) => x.id === p.id ? { ...x, title: t } : x))} />
-                    {p.id !== nowId && !p.done && <button className="btn" style={{ minHeight: 26, fontSize: 11, padding: '0 8px' }} onClick={() => store.set('now', p.id)}>Start</button>}
+                    {p.id !== nowId && !p.done && <button className="btn btn-ghost" style={{ minHeight: 26, fontSize: 11, padding: '0 8px' }} onClick={() => store.set('now', p.id)}>Start</button>}
                     <button className="btn btn-ghost" aria-label="Move up" style={{ minHeight: 26, padding: 4 }} onClick={() => move(i, -1)}><Icon name="up" size={14} /></button>
                     <button className="btn btn-ghost" aria-label="Move down" style={{ minHeight: 26, padding: 4 }} onClick={() => move(i, 1)}><Icon name="down" size={14} /></button>
                     <button className="btn btn-ghost" aria-label="Remove" style={{ minHeight: 26, padding: 4 }} onClick={() => setPlan(plan.filter((x) => x.id !== p.id))}><Icon name="close" size={13} /></button>
                   </li>))}
               </ol>
-              <button className="btn btn-ghost" style={{ alignSelf: 'flex-start', color: 'var(--accent-text)', minHeight: 34, padding: '0 8px' }} onClick={() => setPlan([...plan, { id: `n${Date.now()}`, title: 'New item', done: false }])}>+ Add item</button>
+              <button className="btn btn-ghost" style={{ alignSelf: 'flex-start', minHeight: 32, padding: '0 8px' }} onClick={() => setPlan([...plan, { id: `n${Date.now()}`, title: 'New item', done: false }])}>+ Add</button>
 
-              <h3 className="section-title" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 4 }}>Sound effects</h3>
+              <h3 className="section-title" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 4 }}>Sounds</h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
                 {SOUNDS.map((snd, i) => (
-                  <button key={snd.id} className="btn btn-wrap" style={{ minHeight: 58, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 8, gap: 2 }} onClick={() => playSfx(i)}>
-                    <span style={{ color: 'var(--accent-text)', fontWeight: 700, fontSize: 11 }}>{i + 1}</span><span style={{ fontSize: 12 }}>{snd.name}</span>
+                  <button key={snd.id} className="btn btn-wrap" style={{ minHeight: 54, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 8, gap: 2 }} onClick={() => playSfx(i)}>
+                    <span style={{ color: 'var(--muted)', fontWeight: 700, fontSize: 10 }}>{i + 1}</span><span style={{ fontSize: 12 }}>{snd.name}</span>
                   </button>))}
-                <label className="btn btn-wrap" style={{ minHeight: 58, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 8, gap: 2, cursor: 'pointer' }}
+                <label className="btn btn-wrap" style={{ minHeight: 54, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'space-between', padding: 8, gap: 2, cursor: 'pointer' }}
                   onClick={(e) => { if (customSound && !(e.target as HTMLElement).closest('[data-replace]')) { e.preventDefault(); playSfx(8); } }}>
-                  <span style={{ color: 'var(--accent-text)', fontWeight: 700, fontSize: 11 }}>9</span>
-                  <span style={{ fontSize: 12 }}>{sfxBusy || customSound?.name || 'Upload sound'}</span>
+                  <span style={{ color: 'var(--muted)', fontWeight: 700, fontSize: 10 }}>9</span>
+                  <span style={{ fontSize: 12 }}>{sfxBusy || customSound?.name || 'Upload'}</span>
                   {customSound && <span data-replace className="muted" style={{ fontSize: 10, textDecoration: 'underline' }}>Replace</span>}
                   <input type="file" accept="audio/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadSound(f); e.target.value = ''; }} />
                 </label>
               </div>
-              <span className="muted" style={{ fontSize: 12 }}>Also in the bottom dock · Keys 1–9 play live, M drops a marker.</span>
 
-              <h3 className="section-title" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 4 }}>Virtual Set</h3>
-              <span className="muted" style={{ fontSize: 12 }}>{recording ? 'Locked while recording.' : 'One room across all seats with a shared desk.'}</span>
+              <h3 className="section-title" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 4 }}>Set</h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
                 {SETS.map((s) => (
                   <button key={s.id} className="set-tile" aria-pressed={set === s.id} disabled={(live.status !== 'live' && s.id === 'blur') || recording} onClick={() => store.set('set', s.id)}
-                    style={{ backgroundImage: isRoomSet(s.id) ? `linear-gradient(transparent 40%, rgba(0,0,0,.55)), url(/sets/${s.id}-preview.jpg)` : undefined, backgroundColor: isRoomSet(s.id) ? undefined : 'var(--panel-2)', minHeight: isRoomSet(s.id) ? 72 : 46 }}>
+                    style={{ backgroundImage: isRoomSet(s.id) ? `linear-gradient(transparent 40%, rgba(0,0,0,.55)), url(/sets/${s.id}-preview.jpg)` : undefined, backgroundColor: isRoomSet(s.id) ? undefined : 'var(--panel-2)', minHeight: isRoomSet(s.id) ? 68 : 44 }}>
                     {s.name}
                   </button>))}
               </div>
 
-              <h3 className="section-title" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 4 }}>Audio & Video</h3>
-              {recording && <span className="muted" style={{ fontSize: 12 }}>Devices are locked while recording.</span>}
+              <h3 className="section-title" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 4 }}>Devices</h3>
               <MicMeter stream={d.stream} />
-              <label className="field">Noise cancellation
+              <label className="field">Noise
                 <select className="select" value={d.noise} disabled={recording} onChange={(e) => d.setNoise(e.target.value as typeof d.noise)}>
                   <option value="off">Off</option><option value="standard">Standard</option><option value="strong">Strong</option>
                 </select>
               </label>
-              <label className="gb-check"><input type="checkbox" disabled={recording} checked={d.echoCancel} onChange={(e) => d.setEchoCancel(e.target.checked)} />Echo cancellation</label>
-              <label className="gb-check"><input type="checkbox" disabled={recording} checked={d.hd} onChange={(e) => d.setHd(e.target.checked)} />1080p camera (off = 720p)</label>
-              <label className="field">Microphone
-                <select className="select" disabled={recording} value={d.micId} onChange={(e) => d.setMicId(e.target.value)}>{d.lists.mics.map((m) => <option key={m.deviceId} value={m.deviceId}>{m.label || 'Microphone'}</option>)}</select>
+              <label className="gb-check"><input type="checkbox" disabled={recording} checked={d.echoCancel} onChange={(e) => d.setEchoCancel(e.target.checked)} />Echo cancel</label>
+              <label className="gb-check"><input type="checkbox" disabled={recording} checked={d.hd} onChange={(e) => d.setHd(e.target.checked)} />1080p</label>
+              <label className="field">Mic
+                <select className="select" disabled={recording} value={d.micId} onChange={(e) => d.setMicId(e.target.value)}>{d.lists.mics.map((m) => <option key={m.deviceId} value={m.deviceId}>{m.label || 'Mic'}</option>)}</select>
               </label>
               <label className="field">Speakers
                 <select className="select" value={d.speakerId} onChange={(e) => d.setSpeakerId(e.target.value)}>{d.lists.speakers.map((m) => <option key={m.deviceId} value={m.deviceId}>{m.label || 'Speakers'}</option>)}</select>
@@ -663,16 +653,16 @@ function Studio({ params }: { params: Promise<{ session: string }> }) {
                 <select className="select" disabled={recording} value={d.camId} onChange={(e) => d.setCamId(e.target.value)}>{d.lists.cams.map((c) => <option key={c.deviceId} value={c.deviceId}>{c.label || 'Camera'}</option>)}</select>
               </label>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <select className="select" aria-label="What's wrong?" value={symptom} onChange={(e) => setSymptom(e.target.value as Symptom)} style={{ flex: 1, minWidth: 140 }}>
+                <select className="select" aria-label="Symptom" value={symptom} onChange={(e) => setSymptom(e.target.value as Symptom)} style={{ flex: 1, minWidth: 130 }}>
                   {SYMPTOMS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                 </select>
-                <button className="btn btn-primary" onClick={runFix}>Fix this</button>
+                <button className="btn btn-primary" onClick={runFix}>Fix</button>
                 <button className="btn" onClick={() => testTone(d.speakerId)}>Beep</button>
               </div>
-              {fix && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{fix.map((s) => <li key={s.label} style={{ color: s.ok ? 'var(--good)' : 'var(--warn)' }}>{s.label}{s.note ? ` — ${s.note}` : ''}</li>)}</ul>}
+              {fix && <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>{fix.map((s) => <li key={s.label} style={{ color: s.ok ? 'var(--good)' : 'var(--warn)' }}>{s.label}{s.note ? `: ${s.note}` : ''}</li>)}</ul>}
               <details open={checks.some((c) => !c.ok)}>
-                <summary style={{ cursor: 'pointer', fontSize: 13, color: checks.some((c) => !c.ok) ? 'var(--warn)' : 'var(--good)' }}>
-                  Diagnostics · {checks.length ? (checks.every((c) => c.ok) ? 'all checks passed' : `${checks.filter((c) => c.ok).length}/${checks.length} passed`) : 'checking…'}
+                <summary style={{ cursor: 'pointer', fontSize: 13, color: checks.some((c) => !c.ok) ? 'var(--warn)' : 'var(--muted)' }}>
+                  Diagnostics ({checks.filter((c) => c.ok).length}/{checks.length})
                 </summary>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 10, marginTop: 8 }}>
                   {checks.map((c) => (
